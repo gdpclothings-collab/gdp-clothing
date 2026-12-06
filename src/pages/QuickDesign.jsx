@@ -15,7 +15,7 @@ import { detectQuickDesignBackground } from '@/lib/quickDesignTransparency';
 import { PREMIUM_TEXT_STYLES } from '@/lib/customStudioV2PremiumTextStyles';
 import { QUICK_DESIGN_GARMENTS, QUICK_DESIGN_COLORS, QUICK_DESIGN_SIDES, renderQuickDesignGarmentMockup } from '@/lib/quickDesignGarmentMockup';
 import QuickDesignHelp from '@/components/storefront/QuickDesignHelp';
-import './quickDesignFonts.css';
+import fontStylesheet from './quickDesignFonts.css?url&no-inline';
 
 const SIZES = ['XS', 'S', 'M', 'L', 'XL', '2XL', '3XL'];
 const ACCENTS = ['#f9c846', '#ffffff', '#fb61bd', '#80f1f2', '#b3fb6e'];
@@ -52,6 +52,7 @@ export default function QuickDesign() {
   const closeHelp = useCallback(() => setHelpOpen(false), []);
   const [backgroundId, setBackgroundId] = useState(PHASE_B_DEFAULT_BACKGROUND);
   const [headline, setHeadline] = useState('');
+  const [fontsReady, setFontsReady] = useState(false);
   const [namePreview, setNamePreview] = useState('');
   const [subline, setSubline] = useState('');
   const [fontId, setFontId] = useState('serif');
@@ -78,6 +79,7 @@ export default function QuickDesign() {
   const [rightsConfirmed, setRightsConfirmed] = useState(false);
   const [sending, setSending] = useState(false);
   const [submitted, setSubmitted] = useState(null);
+  const [shareMessage, setShareMessage] = useState('');
   const [sendError, setSendError] = useState('');
 
   const selectedBackground = useMemo(() =>
@@ -212,7 +214,7 @@ export default function QuickDesign() {
       }
     }).finally(() => { if (!cancelled) setPreviewBusy(false); });
     return () => { cancelled = true; };
-  }, [photos, selectedBackground, headline, subline, accent, fontId, curve, fontSizePercent, premiumStyle, placementChosen]);
+  }, [photos, selectedBackground, headline, subline, accent, fontId, curve, fontSizePercent, premiumStyle, placementChosen, fontsReady]);
 
   // This miniature uses exactly the same curved lettering painter as the
   // final artwork, not straight CSS text pretending to be a curved preview.
@@ -227,7 +229,7 @@ export default function QuickDesign() {
       if (!cancelled) setNamePreview('');
     });
     return () => { cancelled = true; };
-  }, [headline, fontId, curve, fontSizePercent, accent, premiumStyle]);
+  }, [headline, fontId, curve, fontSizePercent, accent, premiumStyle, fontsReady]);
 
   // Show only one selected garment/color/print-side mockup. Each choice is
   // explicit: changing the garment resets color and side; changing color
@@ -326,29 +328,32 @@ export default function QuickDesign() {
     setResults([]);
     setSubmitted(null);
     setMessage('');
+    setShareMessage('');
+    setSendError('');
+    setRightsConfirmed(false);
   };
 
-  const shareFiles = async () => {
-    if (!selectedMockup || !navigator.share || !navigator.canShare) {
-      setMessage('Sharing is unavailable in this browser. Download the sample and attach it with your original photos when GDP contacts you.');
+  const shareFiles = async (mockup, filename, originals) => {
+    setShareMessage('');
+    if (!mockup || !navigator.share || !navigator.canShare) {
+      setShareMessage('Sharing is unavailable in this browser. Download the sample and attach it with your original photos in your GDP conversation.');
       return;
     }
     try {
-      const blob = await (await fetch(selectedMockup)).blob();
-      const files = [new File([blob], 'GDP-' + garmentColor + '-' + garment + '-' + garmentSide + '-mockup.jpg', { type: 'image/jpeg' }), ...photos.map((item) => item.file)];
+      const bytes = Uint8Array.from(atob(mockup.split(',')[1]), (char) => char.charCodeAt(0));
+      const files = [new File([bytes], filename, { type: 'image/jpeg' }), ...originals];
       if (!navigator.canShare({ files })) {
-        setMessage('Your device cannot share these files together. Download the sample and send your photos separately.');
+        setShareMessage('Your device cannot share these files together. Download the sample and send your photos separately.');
         return;
       }
-      await navigator.share({ files, title: 'GDP Clothing garment mockup', text: 'GDP Quick Design — ' + selectedColor.label + ' ' + selectedGarment.label + ', ' + garmentSide + ' print only. Please share these files with GDP Clothing.' });
+      await navigator.share({ files, title: 'GDP Clothing garment mockup', text: 'GDP Quick Design — ' + filename });
     } catch (error) {
-      if (error?.name !== 'AbortError') setMessage('Could not share the files. You can download the sample instead.');
+      if (error?.name !== 'AbortError') setShareMessage('Could not share the files. You can download the sample instead.');
     }
   };
 
   const submitRequest = async (event) => {
     event.preventDefault();
-    if (isCloudflareBranchPreview) { setSendError('This is the development preview. Sending customer requests is disabled here. No details were submitted.'); return; }
     setSendError('');
     setSubmitted(null);
     if (!placementChosen || !selectedResult || !selectedMockup || previewBusy || garmentBusy || !photos.length) {
@@ -359,7 +364,9 @@ export default function QuickDesign() {
       setSendError('Please confirm you have permission to use these photos.');
       return;
     }
+    setShareMessage('');
     setSending(true);
+    let receipt;
     try {
       const params = new URLSearchParams(location.search);
       const notes = [
@@ -375,7 +382,9 @@ export default function QuickDesign() {
         'Text style: ' + (selectedPremium?.label || 'Solid color'),
         'Artwork target: A3 portrait, 297 x 420 mm (3508 x 4961 pixels at 300 DPI)',
         'remove.bg cutout (external opt-in): ' + (autoCutout || cutoutUnavailable ? 'enabled or attempted' : 'disabled'),
-        'Uploaded photos on customer device: ' + photos.length,
+        'Originals to collect (in layout order):',
+        ...photos.map((item, index) => (index === 0 ? 'Main' : 'Photo ' + (index + 1)) + ': ' +
+          item.file.name.replace(/[\r\n\t]/g, ' ').slice(0, 100) + (item.cutoutUrl ? ' (background removed)' : ' (original)')),
         'Garment: ' + selectedColor.label + ' ' + selectedGarment.label + ', size: ' + customer.size,
         'Requested garment color: ' + selectedColor.label + ' (' + garmentColor + ')',
         'Requested print side: ' + garmentSide + ' only',
@@ -384,6 +393,16 @@ export default function QuickDesign() {
         'Request source: Facebook Marketplace / Quick Design',
         'Please request the original customer photos and selected sample before production.',
       ].join('\n');
+      receipt = {
+        mockup: selectedMockup,
+        filename: 'GDP-' + garmentColor + '-' + garment + '-' + garmentSide + '-mockup.jpg',
+        originals: photos.map((item) => item.file),
+        summary: [customer.name.trim(), customer.email.trim(), customer.phone.trim(), notes].filter(Boolean).join('\n'),
+      };
+      if (isCloudflareBranchPreview) {
+        setSubmitted(receipt);
+        return;
+      }
       const response = await salesLeadApi.submit({
         customerName: customer.name.trim(),
         customerEmail: customer.email.trim(),
@@ -402,9 +421,11 @@ export default function QuickDesign() {
         referrer: document.referrer || '',
         website: customer.website,
       });
-      setSubmitted(response || { accepted: true });
+      if (!response?.accepted || !response.id) throw new Error('GDP could not confirm receipt. Keep your mockup and originals.');
+      setSubmitted({ ...receipt, id: response.id, duplicate: response.duplicate, summary: 'GDP request ' + response.id + '\n' + receipt.summary });
     } catch (error) {
-      setSendError(error?.message || 'Your request could not be submitted. Please try again.');
+      if (receipt) setSubmitted({ ...receipt, unconfirmed: true });
+      else setSendError(error?.message || 'Your request could not be prepared. Please try again.');
     } finally {
       setSending(false);
     }
@@ -431,6 +452,7 @@ export default function QuickDesign() {
   };
 
   return <div className="min-h-screen w-full min-w-0 max-w-full overflow-x-clip bg-[#090b0e] text-white" data-gdp-quick-design="true">
+    <link rel="stylesheet" href={fontStylesheet} onLoad={() => setFontsReady(true)} />
     <section className="border-b border-white/10 bg-gradient-to-br from-[#131c20] via-[#111016] to-[#16121d] px-4 py-12 sm:px-6">
       <div className="mx-auto max-w-6xl">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -485,7 +507,9 @@ export default function QuickDesign() {
                 )}
               </div>
               <p className="mt-2 text-xs text-white/55">Select one side only. Front and Back are separate printing options.</p>
-            </> : <p className="mt-3 text-xs text-white/55">Select Black or White to choose Front or Back.</p>}
+              {shareMessage && <p role="status" className="mt-2 text-sm text-amber-200">{shareMessage}</p>}
+          </> : <p className="mt-3 text-xs text-white/55">Select Black or White to choose Front or Back.</p>}
+            {shareMessage && <p role="status" className="mt-2 text-sm text-amber-200">{shareMessage}</p>}
           </> : <p className="mt-3 text-xs text-white/55">Select a garment to choose its colour and print side.</p>}
           {placementChosen && <p role="status" data-gdp-garment-choice="true" className="mt-3 flex items-center gap-2 text-sm font-semibold text-lime-200"><CheckCircle2 size={16}/> {selectedColor.label} {selectedGarment.label} · {garmentSide === 'front' ? 'Front' : 'Back'} printing selected</p>}
         </section>
@@ -621,8 +645,9 @@ export default function QuickDesign() {
             <p className="mt-2 text-xs leading-5 text-white/55">{MAX_PREVIEW_NOTICE}</p>
             <div className="mt-4 flex flex-wrap gap-2">
               <button type="button" onClick={() => downloadSample(selectedMockup, 'GDP-' + garmentColor + '-' + garment + '-' + garmentSide + '-mockup.jpg')} className={BTN + ' bg-white text-black hover:bg-white/90'}><Download size={16}/> Save mockup</button>
-              <button type="button" onClick={shareFiles} className={BTN + ' border border-white/20 hover:bg-white/10'}><Share2 size={16}/> Share mockup + photos</button>
+              <button type="button" onClick={() => shareFiles(selectedMockup, 'GDP-' + garmentColor + '-' + garment + '-' + garmentSide + '-mockup.jpg', photos.map((item) => item.file))} className={BTN + ' border border-white/20 hover:bg-white/10'}><Share2 size={16}/> Share mockup + photos</button>
             </div>
+            {shareMessage && <p role="status" className="mt-2 text-sm text-amber-200">{shareMessage}</p>}
           </> : <p className="rounded-xl bg-black/20 p-6 text-center text-sm text-white/60">Your selected garment preview will appear here.</p>}
         </section>
 
@@ -631,15 +656,19 @@ export default function QuickDesign() {
             <SmallHeading number="6">Request this design</SmallHeading>
             <button type="button" data-gdp-help-trigger="request" aria-haspopup="dialog" aria-expanded={helpOpen} aria-controls="gdp-quick-design-help-dialog" onClick={() => setHelpOpen(true)} className={BTN + ' border border-white/25 bg-white/5 text-white hover:bg-white/10'}><HelpCircle size={17}/> Need design help?</button>
           </div>
-          {isCloudflareBranchPreview && <p role="status" className="mb-4 rounded-xl border border-amber-300/40 bg-amber-200/10 p-3 text-sm text-amber-100">Development preview: request submissions are disabled to protect live customer data. You can test your selected garment mockup and save the preview image safely.</p>}
+          {isCloudflareBranchPreview && <p role="status" className="mb-4 rounded-xl border border-amber-300/40 bg-amber-200/10 p-3 text-sm text-amber-100">Staging preview. Prepare your request below, then send it to GDP in your Marketplace conversation.</p>}
           <p className="mb-5 text-sm leading-6 text-white/65">Your garment, colour and print side were selected in Step 1. This is a design request, not a purchase or payment.</p>
           {submitted ? <div role="status" className="rounded-xl border border-emerald-400/40 bg-emerald-500/10 p-5">
             <CheckCircle2 className="text-emerald-300" size={26} />
-            <h3 className="mt-2 text-xl font-black">Your design request was received.</h3>
-            <p className="mt-2 text-sm leading-6 text-white/75">GDP received your contact details and selected {selectedColor.label} {selectedGarment.label} {garmentSide} mockup. <strong>Your photos and preview image have not been uploaded.</strong> Save/share the sample with its original photos when GDP contacts you, so production can proceed.</p>
+            <h3 className="mt-2 text-xl font-black">{submitted.unconfirmed ? 'GDP could not confirm receipt.' : isCloudflareBranchPreview ? 'Your request is ready to send.' : submitted.duplicate ? 'GDP already has a recent request from you.' : 'GDP received your design choices.'}</h3>
+            <p className="mt-2 text-sm leading-6 text-white/75">{submitted.unconfirmed ? 'Use the manual handoff below. ' : isCloudflareBranchPreview ? 'Nothing has been submitted. ' : 'Request reference: ' + submitted.id + '. '}{submitted.duplicate && 'Your latest changes were not recorded. '}Send the summary, mockup and {submitted.originals.length} original photo file(s) in your GDP Marketplace conversation or email reply.</p>
+            <button type="button" onClick={() => setSubmitted(null)} className={BTN + ' mt-2 border border-white/20'}>Edit request details</button>
+            <Field title="Request summary to copy"><textarea readOnly rows={5} className={INPUT} value={submitted.summary} onFocus={(event) => event.target.select()} /></Field>
             <div className="mt-3 flex flex-wrap gap-2">
-              <button type="button" onClick={() => downloadSample(selectedMockup, 'GDP-' + garmentColor + '-' + garment + '-' + garmentSide + '-mockup.jpg')} className={BTN + ' bg-lime-300 text-black'}><Download size={16}/> Save selected mockup</button>
-              <button type="button" onClick={shareFiles} className={BTN + ' border border-white/20'}><Share2 size={16}/> Share original files</button>
+              <button type="button" onClick={() => downloadSample('data:text/plain;charset=utf-8,' + encodeURIComponent(submitted.summary), 'GDP-design-request.txt')} className={BTN + ' border border-white/20'}>Save summary</button>
+              <button type="button" onClick={() => downloadSample(submitted.mockup, submitted.filename)} className={BTN + ' bg-lime-300 text-black'}><Download size={16}/> Save selected mockup</button>
+              <button type="button" onClick={() => shareFiles(submitted.mockup, submitted.filename, submitted.originals)} className={BTN + ' border border-white/20'}><Share2 size={16}/> Share mockup and originals</button>
+              {shareMessage && <p role="status" className="w-full text-sm text-amber-200">{shareMessage}</p>}
             </div>
           </div> :
           <form onSubmit={submitRequest} className="space-y-4">
@@ -657,12 +686,12 @@ export default function QuickDesign() {
             </label>
             <div className="hidden" aria-hidden="true"><label>Website<input tabIndex={-1} autoComplete="off" value={customer.website} onChange={(e) => updateCustomer('website', e.target.value)}/></label></div>
             {sendError && <p role="alert" className="rounded-lg bg-red-950/60 p-3 text-sm text-red-200">{sendError}</p>}
-            <button type="submit" disabled={isCloudflareBranchPreview || !placementChosen || !selectedMockup || previewBusy || garmentBusy || cutoutPending || sending || !headline.trim()} className={BTN + ' w-full bg-lime-300 py-3 text-black hover:bg-lime-200'}>
+            <button type="submit" disabled={!placementChosen || !selectedMockup || previewBusy || garmentBusy || cutoutPending || sending || !headline.trim()} className={BTN + ' w-full bg-lime-300 py-3 text-black hover:bg-lime-200'}>
               {sending ? <Loader2 className="animate-spin" size={18}/> : <ShieldCheck size={18}/>}
-              {sending ? 'Sending your request…' : (isCloudflareBranchPreview ? 'Request submission disabled in preview' : 'Submit design request')}
+              {sending ? 'Sending your request…' : (isCloudflareBranchPreview ? 'Prepare Marketplace request' : 'Submit design request')}
               {!sending && <ArrowRight size={18}/>}
             </button>
-            <p className="text-xs leading-5 text-white/55">This sends contact info and design selections through GDP's existing request system. Images remain on your device; GDP will request the original photo files. No payment or automatic order is created.</p>
+            <p className="text-xs leading-5 text-white/55">{isCloudflareBranchPreview ? 'Prepare a copy on your device to send yourself.' : 'GDP receives your contact details and design choices. Send your mockup and original photos separately.'}</p>
           </form>}
           <p className="mt-5 text-xs text-white/55">Need full editing instead? <Link to="/custom-studio" className="font-bold text-lime-300 underline">Open the original GDP Custom Studio</Link>.</p>
         </section>

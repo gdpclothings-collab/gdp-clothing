@@ -486,7 +486,7 @@ assert.match(quota, /revoke all on function public\.reserve_quick_design_removeb
 assert.match(quota, /grant execute on function public\.reserve_quick_design_removebg_preview[\s\S]*to service_role/);
 
 
-assert.match(page, /Request submission disabled in preview/);
+assert.match(page, /Prepare Marketplace request/);
 assert.doesNotMatch(page, /subline: subline \|\| 'CUSTOM BOOTLEG'/);
 const headers = readFileSync('public/_headers', 'utf8');
 assert.match(headers, /Content-Security-Policy:/);

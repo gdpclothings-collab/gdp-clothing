@@ -28,7 +28,7 @@ const HELP_TOPICS = [
   },
   {
     title: 'What if I need help finishing or ordering?',
-    answer: 'Choose your garment, Black or White colour, and print side, then save or share the mockup using the contact link below. Include your name, selected style and original photos when GDP asks for them. The development preview does not upload photos, place an order, or charge your card.',
+    answer: 'Complete the request section to get your summary. In the staging preview, copy it to your GDP Marketplace conversation and attach the saved mockup and original photos. On supported phones, Share mockup and originals opens the share sheet.',
   },
 ];
 

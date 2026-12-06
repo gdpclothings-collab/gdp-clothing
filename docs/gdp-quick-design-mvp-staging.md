@@ -1,6 +1,14 @@
 # GDP Quick Design MVP - staging only
 
-## Purpose
+## Current staging handoff (December 6, 2026)
+
+Quick Design renders one selection from three garments, two colours and two print sides. The following phase notes describe earlier iterations.
+
+On the Cloudflare branch preview, completing the form prepares a local summary. The customer copies or saves it, downloads the selected JPEG, and attaches both with the listed originals in their existing GDP Marketplace thread. Supported browsers can share the JPEG and originals together. Preparing a summary creates no sales lead. A read-only OPTIONS check against submit-sales-lead returned 403 for the branch origin. The preview makes no quote POST.
+
+On the regular quote path, the existing lead receives the customer's contact details, selections, quantity, notes and an ordered list of original filenames identifying the main photo and cutout use. A duplicate response refers to the previous lead. A failed or unconfirmed submission offers the manual handoff. Neither path stores images in the admin queue. Staff must match the customer's summary and attachments and confirm all originals and the mockup are present before printing. Closing the tab clears its working files.
+
+## Historical purpose
 Offer Facebook Marketplace customers two instant, watermarked bootleg layout previews without manual Photoshop preparation or paid AI usage.
 
 ## Implemented in this branch

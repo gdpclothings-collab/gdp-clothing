@@ -1,19 +1,39 @@
 import assert from 'node:assert/strict';
-import { chromium } from 'playwright';
+import { readFile } from 'node:fs/promises';
+import { chromium, devices } from 'playwright';
 
 const BASE = 'http://127.0.0.1:4173';
 const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l3sAAAAASUVORK5CYII=', 'base64');
-const browser = await chromium.launch({ headless: true });
+const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROMIUM_EXECUTABLE_PATH });
 try {
   for (const viewport of [{ width: 360, height: 780 }, { width: 390, height: 844 }, { width: 768, height: 1024 }, { width: 1280, height: 900 }]) {
-    const page = await browser.newPage({ viewport });
+    const mobile = viewport.width <= 390;
+    const page = await browser.newPage({ ...(mobile ? devices['Pixel 7'] : {}), viewport });
+    const preview = viewport.width === 360;
+    const branch = 'https://qa.gdp-clothing.pages.dev';
+    const leads = [];
+    const origin = preview ? branch : BASE;
+    await page.route('**/*', async (route) => {
+      const url = new URL(route.request().url());
+      if (url.origin === BASE) return route.continue();
+      if (url.pathname === '/rest/v1/store_settings') return route.fulfill({ json: [{ maintenance_settings: { enabled: false } }] });
+      if (url.origin === branch && route.request().method() === 'GET') {
+        return route.fulfill({ response: await page.request.get(BASE + url.pathname + url.search) });
+      }
+      if (url.pathname.endsWith('/submit-sales-lead')) {
+        leads.push(route.request().postDataJSON());
+        if (viewport.width === 390) return route.fulfill({ status: 503, json: { error: true } });
+        return route.fulfill({ json: { data: { accepted: true, id: 'qa-lead', duplicate: viewport.width === 768 } } });
+      }
+      return route.abort();
+    });
     const errors = [];
     const uploads = [];
     page.on('pageerror', (error) => errors.push(error.message));
     page.on('request', (request) => {
       if (request.method() !== 'GET' && request.url().includes('/storage/v1/object')) uploads.push(request.url());
     });
-    const response = await page.goto(BASE + '/quick-design', { waitUntil: 'domcontentloaded', timeout: 30000 });
+    const response = await page.goto(origin + '/quick-design', { waitUntil: 'domcontentloaded', timeout: 30000 });
     assert.ok(response && response.status() < 400, 'Quick Design route must load');
     await page.locator('[data-gdp-quick-design="true"]').waitFor({ timeout: 30000 });
     assert.equal(await page.getByText("Ask GDP", { exact: true }).count(), 0, "Assistant overlay must not cover Quick Design controls");
@@ -284,7 +304,7 @@ try {
     await page.route('**/functions/v1/gdp-quick-design-remove-bg', async (route) => {
       const method = route.request().method();
       const headers = {
-        'access-control-allow-origin': BASE,
+        'access-control-allow-origin': origin,
         'access-control-allow-headers': 'authorization, apikey, content-type, x-client-info',
         'access-control-allow-methods': 'POST, OPTIONS',
       };
@@ -387,6 +407,46 @@ try {
       }
     }
     await page.locator('[data-gdp-garment-image="true"]').waitFor({ timeout: 30000 });
+    const backdrop = page.locator('button[aria-pressed="false"]').filter({ has: page.locator('img[loading="lazy"]') }).first();
+    await backdrop.click();
+    await page.getByRole('button', { name: 'Choose color #ffffff' }).click();
+    await page.getByLabel('Subtitle (optional)').fill('QA subtitle');
+    await page.getByLabel('Your name *', { exact: true }).fill('GDP QA');
+    await page.getByLabel('Email *', { exact: true }).fill('qa@example.invalid');
+    await page.getByRole('checkbox', { name: /I have permission/ }).check();
+    await page.getByRole('button', { name: preview ? 'Prepare Marketplace request' : 'Submit design request' }).click();
+    const expectedHeading = preview ? 'Your request is ready to send.' : viewport.width === 390 ? 'GDP could not confirm receipt.' :
+      viewport.width === 768 ? 'GDP already has a recent request from you.' : 'GDP received your design choices.';
+    await page.getByRole('heading', { name: expectedHeading }).waitFor();
+    const summary = await page.getByLabel('Request summary to copy').inputValue();
+    assert.ok(summary.includes('Main: opaque-test-photo-4.png'));
+    assert.ok(summary.includes('Subtitle: QA subtitle') && summary.includes('Accent: #ffffff'));
+    assert.equal(leads.length, preview ? 0 : 1);
+    if (!preview) {
+      assert.ok(leads[0].notes.includes('Main: opaque-test-photo-4.png'));
+      assert.ok(!JSON.stringify(leads[0]).includes('data:image'));
+      assert.equal(leads[0].customerEmail, 'qa@example.invalid');
+    }
+    const save = async (name) => {
+      const downloaded = page.waitForEvent('download');
+      await page.getByRole('button', { name, exact: true }).click();
+      return readFile(await (await downloaded).path());
+    };
+    assert.equal((await save('Save summary')).toString(), summary);
+    assert.equal((await save('Save selected mockup')).readUInt16BE(0), 0xffd8);
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, 'canShare', { configurable: true, value: () => false });
+    });
+    await page.getByRole('button', { name: 'Share mockup and originals' }).click();
+    await page.getByText(/Download the sample/i).last().waitFor();
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, 'canShare', { configurable: true, value: () => true });
+      Object.defineProperty(navigator, 'share', { configurable: true, value: async ({ files }) => {
+        document.body.dataset.sharedFiles = files.map((file) => file.name).join('|');
+      } });
+    });
+    await page.getByRole('button', { name: 'Share mockup and originals' }).click();
+    assert.match(await page.locator('body').getAttribute('data-shared-files'), /mockup\.jpg\|opaque-test-photo-4\.png$/);
     assert.deepEqual(uploads, [], 'Previewing must not upload customer photos to storage');
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     assert.ok(overflow <= 4, 'Quick Design viewport should not overflow horizontally: ' + overflow);
