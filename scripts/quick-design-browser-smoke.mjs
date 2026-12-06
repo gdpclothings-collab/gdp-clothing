@@ -149,6 +149,12 @@ try {
     // changes actual garment pixels, not merely the label or metadata.
     const garmentImage = page.locator('[data-gdp-garment-image="true"]');
     await garmentImage.waitFor({ timeout: 45000 });
+    const artworkDownload = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Save artwork preview', exact: true }).click();
+    const png = await readFile(await (await artworkDownload).path());
+    assert.equal(png.subarray(1, 4).toString(), 'PNG');
+    assert.equal(png.readUInt32BE(16), 750);
+    assert.equal(png.readUInt32BE(20), 1061);
     const blackShirtFront = await garmentImage.getAttribute('src');
     assert.ok(blackShirtFront?.startsWith('data:image/jpeg;base64,'));
     // Phase G: prove the preview ACTUALLY uses the approved blank source,

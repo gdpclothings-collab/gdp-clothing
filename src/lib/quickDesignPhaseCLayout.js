@@ -30,7 +30,11 @@ export function getQuickDesignPhaseCLayout(photoCount = 5) {
     { ...HERO, x: .06, y: .26, w: .58, h: .64 },
     { ...RIGHT, x: .47, y: .59, w: .48, h: .39 },
   ];
-  if (count === 3) return [HERO, LEFT, RIGHT].map(slot => ({ ...slot }));
+  if (count === 3) return [
+    { ...HERO, x: .14, y: .26, w: .72, h: .55 },
+    { ...LEFT, x: .018, y: .54, w: .50, h: .43 },
+    { ...RIGHT, x: .482, y: .54, w: .50, h: .43 },
+  ];
   if (count === 4) return [HERO, LEFT, RIGHT, LOW_CENTER].map(slot => ({ ...slot }));
   return [HERO, LEFT, RIGHT, LOW_LEFT, LOW_RIGHT].map(slot => ({ ...slot }));
 }

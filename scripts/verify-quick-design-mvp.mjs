@@ -21,12 +21,12 @@ import { getQuickDesignPhaseCLayout, getQuickDesignPhaseCRenderOrder, getQuickDe
 
 // Reference-image QA: the selected GDP storm remains behind the uploaded
 // dogs, but its upper, lower and side edges MUST NOT be a printed rectangle.
-assert.equal(getQuickDesignStormTopScale(.16), .72,
+assert.equal(getQuickDesignStormTopScale(.16), .90,
   'Upper storm source is compressed to keep details inside the shirt');
 assert.equal(getQuickDesignStormTopScale(.70), 1,
   'Bottom storm bitmap retains its original width');
-assert.equal(getQuickDesignDTFStormAlpha(255, .5, .2), 0,
-  'No hard poster edge should appear above the personalized name');
+assert.ok(getQuickDesignDTFStormAlpha(255, .5, .2) >= 230,
+  'Flames must remain vivid behind the headline');
 assert.equal(getQuickDesignDTFStormAlpha(255, .02, .6), 0,
   'The left edge must blend out instead of printing a straight boundary');
 assert.equal(getQuickDesignDTFStormAlpha(255, .98, .6), 0,
@@ -41,7 +41,7 @@ assert.ok(getQuickDesignDTFStormAlpha(255, .5, .66) >= 0.80 * 255,
   'Selected background must be substantially visible behind pets, not over-faded');
 assert.ok(getQuickDesignDTFStormAlpha(255, .17, .67) > 80,
   'More of original selected storm must appear around both side pets');
-assert.equal(getQuickDesignDTFStormAlpha(255, .5, .13), 0,
+assert.equal(getQuickDesignDTFStormAlpha(255, .5, 0), 0,
   'Top remains transparent, without a rectangular image edge');
 assert.equal(QUICK_DESIGN_MAX_PHOTOS, 5);
 assert.equal(QUICK_DESIGN_MAX_FILE_BYTES, 10 * 1024 * 1024);
@@ -284,7 +284,7 @@ assert.match(canvas, /detailScale = Math.max\(1, ctx\.getTransform\(\)\.a\)/,
 assert.match(canvas, /quickDesignFont/);
 assert.match(canvas, /paintPremiumTextGlyph/);
 assert.match(canvas, /fontSizePercent = 100/);
-assert.match(canvas, /premiumStyle = 'gold-chrome'/);
+assert.match(canvas, /premiumStyle = 'varsity'/);
 const mockupCode = readFileSync('src/lib/quickDesignGarmentMockup.js', 'utf8');
 assert.match(mockupCode, /selectedGarment === 'hoodie'/);
 assert.match(mockupCode, /selectedSide = side === 'back'/);
@@ -439,7 +439,7 @@ assert.match(page, /makeMainPhoto\(item.id\)/);
 
 assert.match(canvas, /paintStormBottom/);
 assert.match(canvas, /getQuickDesignStormTopScale/);
-assert.match(canvas, /cleanQuickDesignDTFStormLayer\(bg, layer\.width, layer\.height\)/,
+assert.match(canvas, /cleanQuickDesignDTFStormLayer\(bg, layer\.width, layer\.height, flamePalette\(background\.src\)\)/,
   'DTF alpha cleanup must run on separate background-only layer before subjects');
 assert.match(canvas, /drawQuickDesignCompressedStorm\(bg, background, sw, sh, coverScale\)/,
   'Render full original storm source using upper-only compressed stripe mapping');
@@ -449,7 +449,7 @@ assert.doesNotMatch(canvas, /const topStart = 0\.39 \+ shoulder/,
   'Do not reinstate the destructive prior upper-shoulder mask');
 assert.match(canvas, /rgba\(255,255,255,1\).*?/,
   'Preserve the original graduated storm transparency');
-assert.ok(canvas.indexOf('cleanQuickDesignDTFStormLayer(bg, layer.width, layer.height)') <
+assert.ok(canvas.indexOf('cleanQuickDesignDTFStormLayer(bg, layer.width, layer.height, flamePalette(background.src))') <
   canvas.indexOf('function paintPhaseCPortraits'),
   'DTF cleanup must never alter original customer photos or lettering');
 assert.match(canvas, /stripHeight = 128/,

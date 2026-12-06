@@ -15,6 +15,7 @@ import { detectQuickDesignBackground } from '@/lib/quickDesignTransparency';
 import { PREMIUM_TEXT_STYLES } from '@/lib/customStudioV2PremiumTextStyles';
 import { QUICK_DESIGN_GARMENTS, QUICK_DESIGN_COLORS, QUICK_DESIGN_SIDES, renderQuickDesignGarmentMockup } from '@/lib/quickDesignGarmentMockup';
 import QuickDesignHelp from '@/components/storefront/QuickDesignHelp';
+import './quickDesignVarsity.css';
 import fontStylesheet from './quickDesignFonts.css?url&no-inline';
 
 const SIZES = ['XS', 'S', 'M', 'L', 'XL', '2XL', '3XL'];
@@ -55,17 +56,18 @@ export default function QuickDesign() {
   const [fontsReady, setFontsReady] = useState(false);
   const [namePreview, setNamePreview] = useState('');
   const [subline, setSubline] = useState('');
-  const [fontId, setFontId] = useState('serif');
+  const [fontId, setFontId] = useState('varsity');
   const [curve, setCurve] = useState('up');
   const [fontSizePercent, setFontSizePercent] = useState(100);
-  const [premiumStyle, setPremiumStyle] = useState('gold-chrome');
+  const [premiumStyle, setPremiumStyle] = useState('varsity');
   const [autoCutout, setAutoCutout] = useState(false);
   const [cutoutBusy, setCutoutBusy] = useState(false);
   const [cutoutError, setCutoutError] = useState('');
   const [cutoutUnavailable, setCutoutUnavailable] = useState(false);
   const [connectionStatus, setConnectionStatus] = useState(null);
   const [connectionChecking, setConnectionChecking] = useState(false);
-  const [accent, setAccent] = useState(ACCENTS[2]);
+  const [customAccent, setAccent] = useState(null);
+  const accent = customAccent ?? (/ice|neon|violet|emerald|toxic/.test(backgroundId) ? ACCENTS[1] : ACCENTS[0]);
   const [results, setResults] = useState([]);
   const [previewBusy, setPreviewBusy] = useState(false);
   const [previewError, setPreviewError] = useState('');
@@ -311,10 +313,10 @@ export default function QuickDesign() {
     cutoutRunRef.current += 1;
     setHeadline('');
     setSubline('');
-    setFontId('serif');
+    setFontId('varsity');
     setCurve('up');
     setFontSizePercent(100);
-    setPremiumStyle('gold-chrome');
+    setPremiumStyle('varsity');
     setGarment('');
     setGarmentColor('');
     setGarmentSide('');
@@ -324,7 +326,7 @@ export default function QuickDesign() {
     setConnectionStatus(null);
     setAutoCutout(false);
     setBackgroundId(PHASE_B_DEFAULT_BACKGROUND);
-    setAccent(ACCENTS[2]);
+    setAccent(null);
     setResults([]);
     setSubmitted(null);
     setMessage('');
@@ -379,7 +381,7 @@ export default function QuickDesign() {
         'Font: ' + fontId,
         'Name curve: ' + curve,
         'Name size: ' + fontSizePercent + '%',
-        'Text style: ' + (selectedPremium?.label || 'Solid color'),
+        'Text style: ' + (selectedPremium?.label || (premiumStyle === 'varsity' ? 'Outlined varsity' : 'Solid color')),
         'Artwork target: A3 portrait, 297 x 420 mm (3508 x 4961 pixels at 300 DPI)',
         'remove.bg cutout (external opt-in): ' + (autoCutout || cutoutUnavailable ? 'enabled or attempted' : 'disabled'),
         'Originals to collect (in layout order):',
@@ -609,6 +611,7 @@ export default function QuickDesign() {
             </div>
             <Field title="Premium text style">
               <select aria-label="Premium text style" className={INPUT} value={premiumStyle} onChange={(e) => { setPremiumStyle(e.target.value); setSubmitted(null); }}>
+                <option value="varsity">Outlined varsity</option>
                 <option value="solid">Solid color • Classic</option>
                 {PREMIUM_TEXT_STYLES.map((style) => <option key={style.id} value={style.id}>{style.label}</option>)}
               </select>
@@ -645,6 +648,7 @@ export default function QuickDesign() {
             <p className="mt-2 text-xs leading-5 text-white/55">{MAX_PREVIEW_NOTICE}</p>
             <div className="mt-4 flex flex-wrap gap-2">
               <button type="button" onClick={() => downloadSample(selectedMockup, 'GDP-' + garmentColor + '-' + garment + '-' + garmentSide + '-mockup.jpg')} className={BTN + ' bg-white text-black hover:bg-white/90'}><Download size={16}/> Save mockup</button>
+              <button type="button" onClick={() => downloadSample(selectedResult.artwork, 'GDP-artwork-preview.png')} className={BTN + ' border border-white/20 hover:bg-white/10'}><Download size={16}/> Save artwork preview</button>
               <button type="button" onClick={() => shareFiles(selectedMockup, 'GDP-' + garmentColor + '-' + garment + '-' + garmentSide + '-mockup.jpg', photos.map((item) => item.file))} className={BTN + ' border border-white/20 hover:bg-white/10'}><Share2 size={16}/> Share mockup + photos</button>
             </div>
             {shareMessage && <p role="status" className="mt-2 text-sm text-amber-200">{shareMessage}</p>}
@@ -706,7 +710,7 @@ export default function QuickDesign() {
       curve,
       photoCount: photos.length,
       fontSizePercent,
-      premiumStyle: selectedPremium?.label || 'Solid color',
+      premiumStyle: selectedPremium?.label || (premiumStyle === 'varsity' ? 'Outlined varsity' : 'Solid color'),
       garment: selectedGarment?.label || '(not chosen)',
       garmentColor: selectedColor?.label || '(not chosen)',
       garmentSide,

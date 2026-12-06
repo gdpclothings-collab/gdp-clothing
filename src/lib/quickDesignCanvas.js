@@ -44,6 +44,7 @@ export function getQuickDesignHeadlineY(photoCount = 1, metrics = null) {
 }
 // Five distinct free OFL-licensed Google Fonts with system fallbacks.
 export const QUICK_DESIGN_FONTS = Object.freeze([
+  { id: 'varsity', label: 'Heavy Varsity', family: 'Alfa Slab One', css: '"Alfa Slab One", Georgia, serif', weight: '400' },
   { id: 'impact', label: 'Street Impact', family: 'Anton', css: '"Anton", Impact, sans-serif', weight: '400' },
   { id: 'black', label: 'Retro Block', family: 'Bebas Neue', css: '"Bebas Neue", Impact, sans-serif', weight: '400' },
   { id: 'serif', label: 'Vintage Varsity', family: 'Graduate', css: '"Graduate", Georgia, serif', weight: '400' },
@@ -139,7 +140,7 @@ function trimmedAlphaBounds(image) {
   return { x: x0, y: y0, w: Math.max(1, x1 - x0), h: Math.max(1, y1 - y0) };
 }
 
-function paintPhaseBSubject(ctx, image, slot, accent, variant) {
+function paintPortrait(ctx, image, slot) {
   const x = slot.x * PREVIEW_W;
   const y = slot.y * PREVIEW_H;
   const w = slot.w * PREVIEW_W;
@@ -181,79 +182,11 @@ function paintPhaseBSubject(ctx, image, slot, accent, variant) {
     layerCtx.fillStyle = mask;
     layerCtx.fillRect(-radius, -radius, radius * 2, radius * 2);
     layerCtx.restore();
-  } else {
-    // Localized warm highlight contained INSIDE the alpha, not recoloring
-    // the GDP backdrop or changing the customer's dog/human features.
-    layerCtx.save();
-    layerCtx.globalCompositeOperation = 'source-atop';
-    const highlight = layerCtx.createLinearGradient(0, 0, w, h);
-    highlight.addColorStop(0, 'rgba(255,239,192,.11)');
-    highlight.addColorStop(.5, 'rgba(255,255,255,0)');
-    highlight.addColorStop(1, 'rgba(0,0,0,.06)');
-    layerCtx.fillStyle = highlight;
-    layerCtx.fillRect(0, 0, w, h);
-    layerCtx.restore();
   }
 
   ctx.save();
   ctx.translate(x + w / 2, y + h / 2);
   ctx.rotate(slot.angle);
-  const radius = Math.max(w, h) * .62;
-  const light = ctx.createRadialGradient(0, 0, 0, 0, 0, radius);
-  light.addColorStop(0, variant === 'B' ? accent + '36' : accent + '25');
-  light.addColorStop(.48, accent + '1a');
-  light.addColorStop(1, 'rgba(0,0,0,0)');
-  ctx.fillStyle = light;
-  ctx.fillRect(-radius, -radius, radius * 2, radius * 2);
-
-  if (isCutout) {
-    // HENRY-style keyline: create solid-colored silhouettes from actual alpha,
-    // then spread them only a few pixels around the dog's/person's shape.
-    // This is not a rectangular photo border and never changes GDP background.
-    const stencil = (color) => {
-      const silhouette = document.createElement('canvas');
-      silhouette.width = layer.width;
-      silhouette.height = layer.height;
-      const sc = silhouette.getContext('2d', { alpha: true });
-      if (!sc) return null;
-      sc.drawImage(layer, 0, 0);
-      sc.globalCompositeOperation = 'source-in';
-      sc.fillStyle = color;
-      sc.fillRect(0, 0, silhouette.width, silhouette.height);
-      return silhouette;
-    };
-    const pink = stencil(variant === 'B' ? '#ff209e' : '#ed3fae');
-    const white = stencil('#fff9ff');
-    if (pink && white) {
-      ctx.save();
-      ctx.shadowColor = '#ff2ea8';
-      ctx.shadowBlur = variant === 'B' ? 22 : 15;
-      ctx.globalAlpha = .92;
-      for (let step = 0; step < 8; step += 1) {
-        const theta = Math.PI * step / 4;
-        const radius = variant === 'B' ? 6.4 : 5.1;
-        ctx.drawImage(pink, -w / 2 + Math.cos(theta) * radius,
-          -h / 2 + Math.sin(theta) * radius, w, h);
-      }
-      ctx.restore();
-      ctx.save();
-      ctx.globalAlpha = .96;
-      for (let step = 0; step < 8; step += 1) {
-        const theta = Math.PI * step / 4;
-        const radius = 2.5;
-        ctx.drawImage(white, -w / 2 + Math.cos(theta) * radius,
-          -h / 2 + Math.sin(theta) * radius, w, h);
-      }
-      ctx.restore();
-    }
-  } else {
-    ctx.save();
-    ctx.shadowColor = accent;
-    ctx.shadowBlur = variant === 'B' ? 18 : 12;
-    ctx.globalAlpha = .63;
-    ctx.drawImage(layer, -w / 2, -h / 2, w, h);
-    ctx.restore();
-  }
   ctx.drawImage(layer, -w / 2, -h / 2, w, h);
   ctx.restore();
 }
@@ -270,7 +203,7 @@ export function getQuickDesignStormTopScale(normalizedY) {
   const y = Math.max(0, Math.min(1, Number(normalizedY) || 0));
   const t = Math.max(0, Math.min(1, (y - .32) / .36));
   const smooth = t * t * (3 - 2 * t);
-  return .72 + .28 * smooth;
+  return .90 + .10 * smooth;
 }
 
 /**
@@ -296,8 +229,8 @@ export function getQuickDesignDTFStormAlpha(alpha, normalizedX, normalizedY) {
   // Preserve the selected background's flame/energy behind the upper dog.
   const shoulders = Math.pow(Math.abs(x * 2 - 1), 1.45);
   const irregularity = .012 * Math.sin(12 * x + 1.2) + .008 * Math.sin(23 * x);
-  const top = smoothstep(.26 + .12 * shoulders + irregularity,
-    .47 + .09 * shoulders + irregularity, y);
+  const top = smoothstep(.005 + .11 * shoulders + irregularity,
+    .065 + .12 * shoulders + irregularity, y);
   // Side contours fade gradually into the garment: no inked rectangular edge.
   const sides = smoothstep(.015, .12, x) *
     (1 - smoothstep(.88, .985, x));
@@ -305,7 +238,7 @@ export function getQuickDesignDTFStormAlpha(alpha, normalizedX, normalizedY) {
   const bottom = 1 - smoothstep(.89, .995, y);
   // Phase L: show most of the original selected backdrop behind the pets,
   // while rounded contours prevent a flat poster rectangle at the perimeter.
-  const masked = a * top * sides * bottom * .88;
+  const masked = a * top * sides * bottom;
   if (masked <= 12) return 0;
   return Math.round(masked);
 }
@@ -331,7 +264,24 @@ function drawQuickDesignCompressedStorm(bg, background, sourceWidth, sourceHeigh
   }
 }
 
-function cleanQuickDesignDTFStormLayer(bg, width, height) {
+// Map only the flame texture. Customer photo pixels never enter this pass.
+function flamePalette(source) {
+  let stops;
+  if (source.endsWith('/flame-ice.webp')) {
+    stops = [[32, 6, 77], [112, 16, 236], [58, 25, 206], [0, 134, 241], [0, 246, 214], [213, 255, 48], [243, 255, 241]];
+  } else if (source.endsWith('/flame-inferno.webp')) {
+    stops = [[58, 0, 19], [139, 0, 36], [218, 13, 28], [249, 69, 5], [255, 158, 4], [255, 219, 36], [255, 248, 181]];
+  } else {
+    return null;
+  }
+  return Array.from({ length: 256 }, (_, light) => {
+    const position = light / 255 * (stops.length - 1);
+    const left = Math.min(Math.floor(position), stops.length - 2);
+    return stops[left].map((channel, i) => channel + (stops[left + 1][i] - channel) * (position - left));
+  });
+}
+
+function cleanQuickDesignDTFStormLayer(bg, width, height, palette) {
   // Small row strips avoid a single 70MB+ getImageData allocation during A3.
   // Pixel-coordinate masks have the SAME proportions on preview and A3.
   const stripHeight = 128;
@@ -345,6 +295,13 @@ function cleanQuickDesignDTFStormLayer(bg, width, height) {
         const i = (row * width + col) * 4 + 3;
         const alpha = rgba[i];
         if (!alpha) continue;
+        if (palette) {
+          const light = Math.round(.30 * rgba[i - 3] + .56 * rgba[i - 2] + .14 * rgba[i - 1]);
+          const color = palette[light];
+          rgba[i - 3] = color[0];
+          rgba[i - 2] = color[1];
+          rgba[i - 1] = color[2];
+        }
         rgba[i] = getQuickDesignDTFStormAlpha(alpha, (col + .5) / width, ny);
       }
     }
@@ -376,15 +333,6 @@ function paintStormBottom(ctx, background) {
   drawQuickDesignCompressedStorm(bg, background, sw, sh, coverScale);
 
   bg.globalCompositeOperation = 'destination-in';
-  const vertical = bg.createLinearGradient(0, 0, 0, PREVIEW_H);
-  vertical.addColorStop(0, 'rgba(255,255,255,0)');
-  vertical.addColorStop(.18, 'rgba(255,255,255,0)');
-  vertical.addColorStop(.32, 'rgba(255,255,255,.62)');
-  vertical.addColorStop(.49, 'rgba(255,255,255,1)');
-  vertical.addColorStop(.90, 'rgba(255,255,255,1)');
-  vertical.addColorStop(1, 'rgba(255,255,255,.70)');
-  bg.fillStyle = vertical;
-  bg.fillRect(0, 0, PREVIEW_W, PREVIEW_H);
   const horizontal = bg.createLinearGradient(0, 0, PREVIEW_W, 0);
   horizontal.addColorStop(0, 'rgba(255,255,255,0)');
   horizontal.addColorStop(.025, 'rgba(255,255,255,1)');
@@ -396,14 +344,15 @@ function paintStormBottom(ctx, background) {
   // Organic upper and side feather softens the background behind the dogs,
   // without reworking a single customer photo or the personalized headline.
   // A physical DTF white-underbase test remains required before production.
-  cleanQuickDesignDTFStormLayer(bg, layer.width, layer.height);
+  cleanQuickDesignDTFStormLayer(bg, layer.width, layer.height, flamePalette(background.src));
   ctx.drawImage(layer, 0, 0, PREVIEW_W, PREVIEW_H);
+  return layer;
 }
 
-function paintPhaseCPortraits(ctx, images, accent) {
+function paintPhaseCPortraits(ctx, images) {
   getQuickDesignPhaseCRenderOrder(images.length).forEach((slot) => {
     const image = images[slot.photoIndex];
-    if (image) paintPhaseBSubject(ctx, image, slot, accent, 'C');
+    if (image) paintPortrait(ctx, image, slot);
   });
 }
 
@@ -425,9 +374,9 @@ function paintHeadline(ctx, content, y, maxWidth, initialSize, color, {
   if (!value) return;
   const font = quickDesignFont(fontId);
   const safeScale = Math.min(160, Math.max(60, Number(fontSizePercent) || 100)) / 100;
-  const fittedWidth = maxWidth * (curve === 'straight' ? 1 : 0.83);
+  const fittedWidth = maxWidth * (curve === 'straight' ? 1 : .97);
   let fontSize = initialSize * safeScale;
-  const trackingRatio = 0.04;
+  const trackingRatio = .018;
 
   ctx.save();
   ctx.textAlign = 'center';
@@ -440,13 +389,24 @@ function paintHeadline(ctx, content, y, maxWidth, initialSize, color, {
     ctx.font = font.weight + ' ' + fontSize + 'px ' + font.css;
     const width = ctx.measureText(value).width +
       (curve === 'straight' ? 0 : Math.max(0, [...value].length - 1) * fontSize * trackingRatio);
-    if (width <= fittedWidth || fontSize <= 27) break;
+    if (width <= fittedWidth || fontSize <= 10) break;
     fontSize -= 1.5;
   }
 
   const premium = premiumStyle !== 'solid' ? premiumTextPreset(premiumStyle) : null;
   const drawText = (content, x, centerY) => {
-    if (premium) {
+    if (premiumStyle === 'varsity') {
+      ctx.save();
+      ctx.translate(x, centerY);
+      ctx.scale(1, 1.55);
+      ctx.lineWidth = Math.max(3, fontSize * .11);
+      ctx.strokeStyle = '#22131b';
+      ctx.strokeText(content, 0, fontSize * .04);
+      ctx.strokeText(content, 0, 0);
+      ctx.fillStyle = color;
+      ctx.fillText(content, 0, 0);
+      ctx.restore();
+    } else if (premium) {
       paintPremiumTextGlyph(ctx, content, x, centerY, fontSize, {
         premiumTextPresetId: premium.id,
         // Name color remains useful as the tint of the featured gradient band.
@@ -507,8 +467,7 @@ function getQuickDesignVisiblePhotoTop(images) {
     const bounds = trimmedAlphaBounds(image);
     const fit = getQuickDesignSubjectFit(width, height, slot.w * PREVIEW_W,
       slot.h * PREVIEW_H, bounds || null);
-    // Cutout keylines extend about 5 px above the fitted source photo.
-    return slot.y * PREVIEW_H + fit.y - (bounds ? 5 : 0);
+    return slot.y * PREVIEW_H + fit.y;
   });
   return Math.max(0, Math.min(...tops));
 }
@@ -540,11 +499,11 @@ function measureQuickDesignHeadlineBottom(headline, baselineY, accent, options) 
  */
 export async function renderQuickDesignNamePreview({
   headline = 'YOUR NAME',
-  fontId = 'serif',
+  fontId = 'varsity',
   curve = 'up',
   fontSizePercent = 100,
-  accent = '#fb61bd',
-  premiumStyle = 'gold-chrome',
+  accent = '#f9c846',
+  premiumStyle = 'varsity',
 } = {}) {
   const font = quickDesignFont(fontId);
   if (typeof document !== 'undefined' && document.fonts?.load) {
@@ -563,7 +522,7 @@ export async function renderQuickDesignNamePreview({
 }
 
 
-export async function renderQuickDesignArtwork({ photos, backgroundUrl, headline, subline, accent = '#f9c846', fontId = 'serif', curve = 'up', fontSizePercent = 100, premiumStyle = 'gold-chrome', outputSize = 'preview' }) {
+export async function renderQuickDesignArtwork({ photos, backgroundUrl, headline, subline, accent = '#f9c846', fontId = 'varsity', curve = 'up', fontSizePercent = 100, premiumStyle = 'varsity', outputSize = 'preview' }) {
   if (!Array.isArray(photos) || photos.length === 0) throw new Error('Please upload a photo first.');
   const chosenFont = quickDesignFont(fontId);
   if (typeof document !== 'undefined' && document.fonts?.load) {
@@ -589,9 +548,20 @@ export async function renderQuickDesignArtwork({ photos, backgroundUrl, headline
   if (a3) ctx.scale(canvas.width / PREVIEW_W, canvas.height / PREVIEW_H);
 
   // Transparent garment-ready preview: no opaque poster rectangle. The
-  // selected ORIGINAL GDP bitmap is visible primarily toward the bottom.
-  paintStormBottom(ctx, background);
-  paintPhaseCPortraits(ctx, images, accent);
+  // Selected flames frame the headline and connect the overlapping portraits.
+  const storm = paintStormBottom(ctx, background);
+  paintPhaseCPortraits(ctx, images);
+  if (storm && images.length <= 3) {
+    // Reuse the rendered texture for a low flame border across cutout bases.
+    const foreground = storm.getContext('2d');
+    const fade = foreground.createLinearGradient(0, PREVIEW_H * .84, 0, PREVIEW_H * .97);
+    fade.addColorStop(0, 'transparent');
+    fade.addColorStop(1, 'white');
+    foreground.globalCompositeOperation = 'destination-in';
+    foreground.fillStyle = fade;
+    foreground.fillRect(0, 0, PREVIEW_W, PREVIEW_H);
+    ctx.drawImage(storm, 0, 0, PREVIEW_W, PREVIEW_H);
+  }
 
   // Place the name about 0.1 inch above the ACTUAL photo cutout edge, using
   // solid letter pixels rather than the blurred shadow as the measuring edge.
