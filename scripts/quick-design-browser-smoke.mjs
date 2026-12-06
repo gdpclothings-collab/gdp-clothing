@@ -149,12 +149,34 @@ try {
     // changes actual garment pixels, not merely the label or metadata.
     const garmentImage = page.locator('[data-gdp-garment-image="true"]');
     await garmentImage.waitFor({ timeout: 45000 });
+    await page.getByRole('combobox', { name: /Photo border colour/i }).selectOption('#22ddf4');
+    await garmentImage.waitFor();
     const artworkDownload = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Save artwork preview', exact: true }).click();
     const png = await readFile(await (await artworkDownload).path());
     assert.equal(png.subarray(1, 4).toString(), 'PNG');
     assert.equal(png.readUInt32BE(16), 750);
     assert.equal(png.readUInt32BE(20), 1061);
+    const counts = await page.evaluate(async (src) => {
+      const image = new Image();
+      image.src = src;
+      await image.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = image.width;
+      canvas.height = image.height;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(image, 0, 0);
+      const pixels = ctx.getImageData(0, 0, image.width, image.height).data;
+      const result = { partial: 0, transparent: 0, blueOutline: 0 };
+      for (let i = 0; i < pixels.length; i += 4) {
+        if (!pixels[i + 3]) result.transparent++;
+        else if (pixels[i + 3] !== 255) result.partial++;
+        else if (pixels[i] === 34 && pixels[i + 1] === 221 && pixels[i + 2] === 244) result.blueOutline++;
+      }
+      return result;
+    }, 'data:image/png;base64,' + png.toString('base64'));
+    assert.equal(counts.partial, 0, 'Export must have crisp binary alpha');
+    assert.ok(counts.transparent > 0 && counts.blueOutline > 100, 'Selected outline must appear in the PNG');
     const blackShirtFront = await garmentImage.getAttribute('src');
     assert.ok(blackShirtFront?.startsWith('data:image/jpeg;base64,'));
     // Phase G: prove the preview ACTUALLY uses the approved blank source,
@@ -426,6 +448,7 @@ try {
     await page.getByRole('heading', { name: expectedHeading }).waitFor();
     const summary = await page.getByLabel('Request summary to copy').inputValue();
     assert.ok(summary.includes('Main: opaque-test-photo-4.png'));
+    assert.ok(summary.includes('Photo border: #22ddf4'));
     assert.ok(summary.includes('Subtitle: QA subtitle') && summary.includes('Accent: #ffffff'));
     assert.equal(leads.length, preview ? 0 : 1);
     if (!preview) {

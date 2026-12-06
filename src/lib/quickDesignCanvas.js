@@ -140,7 +140,7 @@ function trimmedAlphaBounds(image) {
   return { x: x0, y: y0, w: Math.max(1, x1 - x0), h: Math.max(1, y1 - y0) };
 }
 
-function paintPortrait(ctx, image, slot) {
+function paintPortrait(ctx, image, slot, borderColor) {
   const x = slot.x * PREVIEW_W;
   const y = slot.y * PREVIEW_H;
   const w = slot.w * PREVIEW_W;
@@ -151,14 +151,13 @@ function paintPortrait(ctx, image, slot) {
   const layer = document.createElement('canvas');
   layer.width = Math.max(1, Math.ceil(w * detailScale));
   layer.height = Math.max(1, Math.ceil(h * detailScale));
-  const layerCtx = layer.getContext('2d', { alpha: true });
+  const layerCtx = layer.getContext('2d', { alpha: true, willReadFrequently: true });
   if (!layerCtx) return;
   layerCtx.scale(detailScale, detailScale);
   const sw = image.naturalWidth || image.width || 1;
   const sh = image.naturalHeight || image.height || 1;
   const cutoutBounds = trimmedAlphaBounds(image);
   const crop = cutoutBounds || { x: 0, y: 0, w: sw, h: sh };
-  const isCutout = Boolean(cutoutBounds);
 
   // Preserve FULL face/subject framing even for opaque portrait images.
   // Never use cover/crop for pet or human source photos.
@@ -166,27 +165,39 @@ function paintPortrait(ctx, image, slot) {
   layerCtx.drawImage(image, fitted.crop.x, fitted.crop.y, fitted.crop.w, fitted.crop.h,
     fitted.x, fitted.y, fitted.imageW, fitted.imageH);
 
-  if (!isCutout) {
-    // A soft blend is an honest fallback, not a pretend photo cutout.
-    const radius = Math.max(w, h) * .57;
-    layerCtx.save();
-    layerCtx.translate(w / 2, h / 2);
-    layerCtx.scale(w / Math.max(w, h),
-      h / Math.max(w, h));
-    const mask = layerCtx.createRadialGradient(0, 0, radius * .40, 0, 0, radius);
-    mask.addColorStop(0, 'rgba(255,255,255,1)');
-    mask.addColorStop(.61, 'rgba(255,255,255,1)');
-    mask.addColorStop(.88, 'rgba(255,255,255,.5)');
-    mask.addColorStop(1, 'rgba(255,255,255,0)');
-    layerCtx.globalCompositeOperation = 'destination-in';
-    layerCtx.fillStyle = mask;
-    layerCtx.fillRect(-radius, -radius, radius * 2, radius * 2);
-    layerCtx.restore();
+  // Preserve fur colour and texture while cutting away the translucent matte.
+  const stripHeight = 128;
+  for (let top = 0; top < layer.height; top += stripHeight) {
+    const strip = layerCtx.getImageData(0, top, layer.width, Math.min(stripHeight, layer.height - top));
+    const pixels = strip.data;
+    for (let i = 0; i < pixels.length; i += 4) {
+      if (!pixels[i + 3]) continue;
+      pixels[i + 3] = pixels[i + 3] < 100 ? 0 : 255;
+      const luma = .2126 * pixels[i] + .7152 * pixels[i + 1] + .0722 * pixels[i + 2];
+      for (let c = 0; c < 3; c++) pixels[i + c] = luma + (pixels[i + c] - luma) * 1.08;
+    }
+    layerCtx.putImageData(strip, 0, top);
   }
 
   ctx.save();
   ctx.translate(x + w / 2, y + h / 2);
   ctx.rotate(slot.angle);
+  // Offset a flat silhouette to follow the actual fur, ears and clothing.
+  // An opaque original gets a clean photo frame around its fitted bounds.
+  const mask = document.createElement('canvas');
+  mask.width = layer.width;
+  mask.height = layer.height;
+  const maskCtx = mask.getContext('2d');
+  maskCtx.drawImage(layer, 0, 0);
+  maskCtx.globalCompositeOperation = 'source-in';
+  for (const [color, radius] of [['#291329', 4.5], [borderColor, 2.8]]) {
+    maskCtx.fillStyle = color;
+    maskCtx.fillRect(0, 0, mask.width, mask.height);
+    for (let step = 0; step < 12; step++) {
+      const angle = step * Math.PI / 6;
+      ctx.drawImage(mask, -w / 2 + radius * Math.cos(angle), -h / 2 + radius * Math.sin(angle), w, h);
+    }
+  }
   ctx.drawImage(layer, -w / 2, -h / 2, w, h);
   ctx.restore();
 }
@@ -239,8 +250,7 @@ export function getQuickDesignDTFStormAlpha(alpha, normalizedX, normalizedY) {
   // Phase L: show most of the original selected backdrop behind the pets,
   // while rounded contours prevent a flat poster rectangle at the perimeter.
   const masked = a * top * sides * bottom;
-  if (masked <= 12) return 0;
-  return Math.round(masked);
+  return masked >= 95 ? 255 : 0;
 }
 
 /**
@@ -301,6 +311,9 @@ function cleanQuickDesignDTFStormLayer(bg, width, height, palette) {
           rgba[i - 3] = color[0];
           rgba[i - 2] = color[1];
           rgba[i - 1] = color[2];
+        } else {
+          const luma = .2126 * rgba[i - 3] + .7152 * rgba[i - 2] + .0722 * rgba[i - 1];
+          for (let c = i - 3; c < i; c++) rgba[c] = luma + (rgba[c] - luma) * 1.25;
         }
         rgba[i] = getQuickDesignDTFStormAlpha(alpha, (col + .5) / width, ny);
       }
@@ -346,13 +359,12 @@ function paintStormBottom(ctx, background) {
   // A physical DTF white-underbase test remains required before production.
   cleanQuickDesignDTFStormLayer(bg, layer.width, layer.height, flamePalette(background.src));
   ctx.drawImage(layer, 0, 0, PREVIEW_W, PREVIEW_H);
-  return layer;
 }
 
-function paintPhaseCPortraits(ctx, images) {
+function paintPhaseCPortraits(ctx, images, borderColor) {
   getQuickDesignPhaseCRenderOrder(images.length).forEach((slot) => {
     const image = images[slot.photoIndex];
-    if (image) paintPortrait(ctx, image, slot);
+    if (image) paintPortrait(ctx, image, slot, borderColor);
   });
 }
 
@@ -522,7 +534,7 @@ export async function renderQuickDesignNamePreview({
 }
 
 
-export async function renderQuickDesignArtwork({ photos, backgroundUrl, headline, subline, accent = '#f9c846', fontId = 'varsity', curve = 'up', fontSizePercent = 100, premiumStyle = 'varsity', outputSize = 'preview' }) {
+export async function renderQuickDesignArtwork({ photos, backgroundUrl, headline, subline, borderColor = '#ff39a6', accent = '#f9c846', fontId = 'varsity', curve = 'up', fontSizePercent = 100, premiumStyle = 'varsity', outputSize = 'preview' }) {
   if (!Array.isArray(photos) || photos.length === 0) throw new Error('Please upload a photo first.');
   const chosenFont = quickDesignFont(fontId);
   if (typeof document !== 'undefined' && document.fonts?.load) {
@@ -549,19 +561,8 @@ export async function renderQuickDesignArtwork({ photos, backgroundUrl, headline
 
   // Transparent garment-ready preview: no opaque poster rectangle. The
   // Selected flames frame the headline and connect the overlapping portraits.
-  const storm = paintStormBottom(ctx, background);
-  paintPhaseCPortraits(ctx, images);
-  if (storm && images.length <= 3) {
-    // Reuse the rendered texture for a low flame border across cutout bases.
-    const foreground = storm.getContext('2d');
-    const fade = foreground.createLinearGradient(0, PREVIEW_H * .84, 0, PREVIEW_H * .97);
-    fade.addColorStop(0, 'transparent');
-    fade.addColorStop(1, 'white');
-    foreground.globalCompositeOperation = 'destination-in';
-    foreground.fillStyle = fade;
-    foreground.fillRect(0, 0, PREVIEW_W, PREVIEW_H);
-    ctx.drawImage(storm, 0, 0, PREVIEW_W, PREVIEW_H);
-  }
+  paintStormBottom(ctx, background);
+  paintPhaseCPortraits(ctx, images, borderColor);
 
   // Place the name about 0.1 inch above the ACTUAL photo cutout edge, using
   // solid letter pixels rather than the blurred shadow as the measuring edge.
@@ -580,8 +581,13 @@ export async function renderQuickDesignArtwork({ photos, backgroundUrl, headline
     paintHeadline(ctx, subline, PREVIEW_H * .915, PREVIEW_W * .84, 43, '#ffffff',
       { fontId: 'black', premiumStyle: 'solid' });
   }
-  // Owner-requested clean, transparent artwork: no repeated watermark
-  // overlay in previews or optional A3-sized composition renders.
+  // Rotation and text rasterization can reintroduce partial edge pixels.
+  // Finish the artwork before it is downloaded or placed on the garment.
+  for (let y = 0; y < canvas.height; y += 128) {
+    const strip = ctx.getImageData(0, y, canvas.width, Math.min(128, canvas.height - y));
+    for (let i = 3; i < strip.data.length; i += 4) strip.data[i] = strip.data[i] >= 128 ? 255 : 0;
+    ctx.putImageData(strip, 0, y);
+  }
   return canvas;
 }
 

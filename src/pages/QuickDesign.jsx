@@ -66,6 +66,7 @@ export default function QuickDesign() {
   const [cutoutUnavailable, setCutoutUnavailable] = useState(false);
   const [connectionStatus, setConnectionStatus] = useState(null);
   const [connectionChecking, setConnectionChecking] = useState(false);
+  const [borderColor, setBorderColor] = useState('#ff39a6');
   const [customAccent, setAccent] = useState(null);
   const accent = customAccent ?? (/ice|neon|violet|emerald|toxic/.test(backgroundId) ? ACCENTS[1] : ACCENTS[0]);
   const [results, setResults] = useState([]);
@@ -202,6 +203,7 @@ export default function QuickDesign() {
       headline: headline || 'YOUR NAME',
       subline: subline.trim(),
       accent,
+      borderColor,
       fontId,
       curve,
       fontSizePercent,
@@ -216,7 +218,7 @@ export default function QuickDesign() {
       }
     }).finally(() => { if (!cancelled) setPreviewBusy(false); });
     return () => { cancelled = true; };
-  }, [photos, selectedBackground, headline, subline, accent, fontId, curve, fontSizePercent, premiumStyle, placementChosen, fontsReady]);
+  }, [photos, selectedBackground, headline, subline, accent, borderColor, fontId, curve, fontSizePercent, premiumStyle, placementChosen, fontsReady]);
 
   // This miniature uses exactly the same curved lettering painter as the
   // final artwork, not straight CSS text pretending to be a curved preview.
@@ -327,6 +329,7 @@ export default function QuickDesign() {
     setAutoCutout(false);
     setBackgroundId(PHASE_B_DEFAULT_BACKGROUND);
     setAccent(null);
+    setBorderColor('#ff39a6');
     setResults([]);
     setSubmitted(null);
     setMessage('');
@@ -378,6 +381,7 @@ export default function QuickDesign() {
         'Headline: ' + headline.trim().slice(0, 36),
         'Subtitle: ' + subline.trim().slice(0, 36),
         'Accent: ' + accent,
+        'Photo border: ' + borderColor,
         'Font: ' + fontId,
         'Name curve: ' + curve,
         'Name size: ' + fontSizePercent + '%',
@@ -618,6 +622,15 @@ export default function QuickDesign() {
             </Field>
             <p className="text-xs text-white/55">Premium finishes include metallic gradients, chrome, neon glow and 3D lettering. Your name color also tints the featured gradient band. No extra fee.</p>
 
+            <Field title="Photo border colour">
+              <select className={INPUT} value={borderColor} onChange={(event) => { setBorderColor(event.target.value); setSubmitted(null); }}>
+                <option value="#ff39a6">Hot pink</option>
+                <option value="#ffd347">Gold</option>
+                <option value="#22ddf4">Electric blue</option>
+                <option value="#ffffff">White</option>
+                <option value="#231523">Dark shadow</option>
+              </select>
+            </Field>
             <div><span className="mb-2 block text-xs font-bold uppercase tracking-wider text-white/70">Name color</span>
               <div className="flex gap-3">{ACCENTS.map((color) =>
                 <button key={color} type="button" onClick={() => { setAccent(color); setSubmitted(null); }} aria-label={'Choose color ' + color}
