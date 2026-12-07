@@ -413,7 +413,7 @@ assert.match(page, /makeMainPhoto\(item.id\)/);
 
 assert.match(canvas, /paintStormBottom/);
 assert.match(canvas, /drawContain\(bg, background/);
-assert.match(canvas, /fitPortraitGroup\(template, images.length\)/);
+assert.match(canvas, /fitPortraitGroup\(template, slots\)/);
 assert.doesNotMatch(canvas, /ctx\.clip\(template/);
 assert.match(canvas, /stripHeight = 128/,
   'A3 output must avoid a single full-resolution 70MB pixel copy during cleanup');

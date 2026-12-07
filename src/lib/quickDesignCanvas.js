@@ -284,12 +284,11 @@ function paintStormBottom(ctx, background) {
 
 // Scale the collage as a unit until every rotated slot and its outline
 // fits inside the template. No clipping mask crosses a photo.
-function fitPortraitGroup(template, count) {
-  const slots = getQuickDesignPhaseCLayout(count);
+function fitPortraitGroup(template, slots, startScale = 1, lift = 0) {
   for (let step = 0; step < 96; step++) {
-    const scale = 1 - step / 100;
+    const scale = startScale * (1 - step / 100);
     const dx = .5 * (1 - scale);
-    const dy = .55 * (1 - scale);
+    const dy = .55 * (1 - scale) - lift;
     const fits = slots.every(slot => {
       const cx = dx + (slot.x + slot.w / 2) * scale;
       const cy = dy + (slot.y + slot.h / 2) * scale;
@@ -510,7 +509,25 @@ export async function renderQuickDesignArtwork({ photos, backgroundUrl, headline
   // Transparent garment-ready preview: no opaque poster rectangle. The
   // Selected flames frame the headline and connect the overlapping portraits.
   const template = paintStormBottom(ctx, background);
-  const placement = fitPortraitGroup(template, images.length);
+  const slots = getQuickDesignPhaseCLayout(images.length);
+  let placement = fitPortraitGroup(template, slots);
+  if (/\/(?:flame-[^/]+|cosmic-storm-firestorm)\.webp$/.test(background.src)) {
+    // Flame tips narrow the frame. Check the fitted photo rectangle inside
+    // each slot so unused space around a portrait does not limit its size.
+    const portraits = slots.map((slot, index) => {
+      const image = images[index];
+      const fit = getQuickDesignSubjectFit(image.naturalWidth, image.naturalHeight,
+        slot.w * PREVIEW_W, slot.h * PREVIEW_H, trimmedAlphaBounds(image));
+      return { ...slot, x: slot.x + fit.x / PREVIEW_W, y: slot.y + fit.y / PREVIEW_H,
+        w: fit.imageW / PREVIEW_W, h: fit.imageH / PREVIEW_H };
+    });
+    const target = placement.scale * 1.12;
+    for (const lift of [0, .015, .03, .045]) {
+      const candidate = fitPortraitGroup(template, portraits, target, lift);
+      if (candidate.scale > placement.scale) placement = candidate;
+      if (placement.scale >= target) break;
+    }
+  }
   ctx.save();
   ctx.translate(placement.dx * PREVIEW_W, placement.dy * PREVIEW_H);
   ctx.scale(placement.scale, placement.scale);
