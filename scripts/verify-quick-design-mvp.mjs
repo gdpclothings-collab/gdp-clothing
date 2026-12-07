@@ -12,37 +12,11 @@ import {
   getQuickDesignHeadlineY,
   QUICK_DESIGN_NAME_PHOTO_GAP_IN,
   QUICK_DESIGN_NAME_PHOTO_GAP_PX,
-  getQuickDesignDTFStormAlpha,
-  getQuickDesignStormTopScale,
 } from '../src/lib/quickDesignCanvas.js';
 import { QUICK_DESIGN_GARMENTS, QUICK_DESIGN_COLORS, QUICK_DESIGN_SIDES, QUICK_DESIGN_PRINT_PLACEMENTS, getQuickDesignStudioFabricAsset, QUICK_DESIGN_BLANK_ATLAS_URL, QUICK_DESIGN_BLANK_ATLAS_SIZE, getQuickDesignBlankGarmentCrop, getQuickDesignBalancedArtworkPlacement, getQuickDesignGarmentPrintZone, QUICK_DESIGN_GARMENT_SIZE_SCALES, QUICK_DESIGN_TORSO_CENTERS } from '../src/lib/quickDesignGarmentMockup.js';
 import { detectQuickDesignBackground } from '../src/lib/quickDesignTransparency.js';
 import { getQuickDesignPhaseCLayout, getQuickDesignPhaseCRenderOrder, getQuickDesignFacePriorityRegion, getQuickDesignCollageConnections, QUICK_DESIGN_PHASE_C_REFERENCE } from '../src/lib/quickDesignPhaseCLayout.js';
 
-// Reference-image QA: the selected GDP storm remains behind the uploaded
-// dogs, but its upper, lower and side edges MUST NOT be a printed rectangle.
-assert.equal(getQuickDesignStormTopScale(.16), .90,
-  'Upper storm source is compressed to keep details inside the shirt');
-assert.equal(getQuickDesignStormTopScale(.70), 1,
-  'Bottom storm bitmap retains its original width');
-assert.ok(getQuickDesignDTFStormAlpha(255, .5, .2) >= 230,
-  'Flames must remain vivid behind the headline');
-assert.equal(getQuickDesignDTFStormAlpha(255, .02, .6), 0,
-  'The left edge must blend out instead of printing a straight boundary');
-assert.equal(getQuickDesignDTFStormAlpha(255, .98, .6), 0,
-  'The right edge must blend out instead of printing a straight boundary');
-assert.equal(getQuickDesignDTFStormAlpha(255, .5, .99), 0,
-  'Background must end in an irregular fade rather than a bottom box');
-assert.equal(getQuickDesignDTFStormAlpha(9, .5, .65), 0,
-  'Discard invisible haze that can cause DTF underbase artifacts');
-assert.ok(getQuickDesignDTFStormAlpha(255, .5, .66) >= 120,
-  'Storm colours must remain visible behind the pets');
-assert.ok(getQuickDesignDTFStormAlpha(255, .5, .66) >= 0.80 * 255,
-  'Selected background must be substantially visible behind pets, not over-faded');
-assert.ok(getQuickDesignDTFStormAlpha(255, .17, .67) > 80,
-  'More of original selected storm must appear around both side pets');
-assert.equal(getQuickDesignDTFStormAlpha(255, .5, 0), 0,
-  'Top remains transparent, without a rectangular image edge');
 assert.equal(QUICK_DESIGN_MAX_PHOTOS, 5);
 assert.equal(QUICK_DESIGN_MAX_FILE_BYTES, 10 * 1024 * 1024);
 assert.equal(quickDesignLayoutCount(), 5);
@@ -438,23 +412,12 @@ assert.match(page, /Make photo /);
 assert.match(page, /makeMainPhoto\(item.id\)/);
 
 assert.match(canvas, /paintStormBottom/);
-assert.match(canvas, /getQuickDesignStormTopScale/);
-assert.match(canvas, /cleanQuickDesignDTFStormLayer\(bg, layer\.width, layer\.height, flamePalette\(background\.src\)\)/,
-  'DTF alpha cleanup must run on separate background-only layer before subjects');
-assert.match(canvas, /drawQuickDesignCompressedStorm\(bg, background, sw, sh, coverScale\)/,
-  'Render full original storm source using upper-only compressed stripe mapping');
-assert.match(canvas, /sourceW = PREVIEW_W \/ coverScale/,
-  'Upper-side compression must retain all originally visible background pixels');
-assert.doesNotMatch(canvas, /const topStart = 0\.39 \+ shoulder/,
-  'Do not reinstate the destructive prior upper-shoulder mask');
-assert.match(canvas, /rgba\(255,255,255,1\).*?/,
-  'Preserve the original graduated storm transparency');
-assert.ok(canvas.indexOf('cleanQuickDesignDTFStormLayer(bg, layer.width, layer.height, flamePalette(background.src))') <
-  canvas.indexOf('function paintPhaseCPortraits'),
-  'DTF cleanup must never alter original customer photos or lettering');
+assert.match(canvas, /drawContain\(bg, background/);
+assert.match(canvas, /fitPortraitGroup\(template, images.length\)/);
+assert.doesNotMatch(canvas, /ctx\.clip\(template/);
 assert.match(canvas, /stripHeight = 128/,
   'A3 output must avoid a single full-resolution 70MB pixel copy during cleanup');
-assert.match(canvas, /destination-in/);
+
 assert.match(canvas, /canvas\.getContext\('2d', \{ alpha: true \}\)/);
 assert.doesNotMatch(canvas, /Promise\.all\(\['A', 'B'\]/, 'Only one artwork composition allowed');
 const client = readFileSync('src/lib/quickDesignRemoveBgClient.js', 'utf8');

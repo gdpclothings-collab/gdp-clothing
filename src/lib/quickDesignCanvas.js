@@ -173,8 +173,7 @@ function paintPortrait(ctx, image, slot, borderColor) {
     for (let i = 0; i < pixels.length; i += 4) {
       if (!pixels[i + 3]) continue;
       pixels[i + 3] = pixels[i + 3] < 100 ? 0 : 255;
-      const luma = .2126 * pixels[i] + .7152 * pixels[i + 1] + .0722 * pixels[i + 2];
-      for (let c = 0; c < 3; c++) pixels[i + c] = luma + (pixels[i + c] - luma) * 1.08;
+
     }
     layerCtx.putImageData(strip, 0, top);
   }
@@ -202,78 +201,6 @@ function paintPortrait(ctx, image, slot, borderColor) {
   ctx.restore();
 }
 
-/**
- * Phase K: preserve the FULL original storm bitmap and compress ONLY its
- * upper sides toward the artwork center. We use a continuously changing
- * horizontal scale, never a rectangular mask or destructive source crop.
- * The entire previously visible bitmap region is mapped into each stripe.
- * Above the pets the storm is about 28% narrower, smoothly returning to
- * its original full width below them. Pets and typography are unaffected.
- */
-export function getQuickDesignStormTopScale(normalizedY) {
-  const y = Math.max(0, Math.min(1, Number(normalizedY) || 0));
-  const t = Math.max(0, Math.min(1, (y - .32) / .36));
-  const smooth = t * t * (3 - 2 * t);
-  return .90 + .10 * smooth;
-}
-
-/**
- * Phase K visual correction: retain the selected GDP storm/flame background,
- * but give it an ORGANIC PRINT-SHAPED silhouette behind the subject collage.
- * The previous fully opaque central poster produced a conspicuous rectangular
- * block above the pets. Here the upper contour follows a rounded shoulder,
- * both sides feather out and the lower tail tapers without a hard edge.
- *
- * Only the background layer is affected. Original photos, name lettering,
- * keylines, print positions and requested A3 dimensions remain untouched.
- */
-export function getQuickDesignDTFStormAlpha(alpha, normalizedX, normalizedY) {
-  const a = Math.max(0, Math.min(255, Number(alpha) || 0));
-  if (a <= 12) return 0;
-  const x = Math.max(0, Math.min(1, Number(normalizedX) || 0));
-  const y = Math.max(0, Math.min(1, Number(normalizedY) || 0));
-  const smoothstep = (low, high, value) => {
-    const t = Math.max(0, Math.min(1, (value - low) / (high - low)));
-    return t * t * (3 - 2 * t);
-  };
-  // Rounded organic upper shoulders, never the straight top of a rectangle.
-  // Preserve the selected background's flame/energy behind the upper dog.
-  const shoulders = Math.pow(Math.abs(x * 2 - 1), 1.45);
-  const irregularity = .012 * Math.sin(12 * x + 1.2) + .008 * Math.sin(23 * x);
-  const top = smoothstep(.005 + .11 * shoulders + irregularity,
-    .065 + .12 * shoulders + irregularity, y);
-  // Side contours fade gradually into the garment: no inked rectangular edge.
-  const sides = smoothstep(.015, .12, x) *
-    (1 - smoothstep(.88, .985, x));
-  // Bottom fade removes the visible rectangular foot and excess ink coverage.
-  const bottom = 1 - smoothstep(.89, .995, y);
-  // Phase L: show most of the original selected backdrop behind the pets,
-  // while rounded contours prevent a flat poster rectangle at the perimeter.
-  const masked = a * top * sides * bottom;
-  return masked >= 95 ? 255 : 0;
-}
-
-/**
- * Draw every source horizontal stripe into a narrower DESTINATION near the
- * top, while retaining all the previously visible source pixels. A3 uses
- * small, native-resolution stripes and no bitmap enlargement from previews.
- */
-function drawQuickDesignCompressedStorm(bg, background, sourceWidth, sourceHeight, coverScale) {
-  const sourceX = Math.max(0, (sourceWidth * coverScale - PREVIEW_W) / (2 * coverScale));
-  const sourceW = PREVIEW_W / coverScale;
-  const sourceY0 = PREVIEW_H - sourceHeight * coverScale;
-  const stripe = 2;
-  for (let y = 0; y < PREVIEW_H; y += stripe) {
-    const h = Math.min(stripe, PREVIEW_H - y);
-    const srcY = (y - sourceY0) / coverScale;
-    const srcH = h / coverScale;
-    const ratio = getQuickDesignStormTopScale((y + h / 2) / PREVIEW_H);
-    const w = PREVIEW_W * ratio;
-    const x = (PREVIEW_W - w) / 2;
-    bg.drawImage(background, sourceX, srcY, sourceW, srcH, x, y, w, h);
-  }
-}
-
 // Map only the flame texture. Customer photo pixels never enter this pass.
 function flamePalette(source) {
   let stops;
@@ -294,7 +221,8 @@ function flamePalette(source) {
 function cleanQuickDesignDTFStormLayer(bg, width, height, palette) {
   // Small row strips avoid a single 70MB+ getImageData allocation during A3.
   // Pixel-coordinate masks have the SAME proportions on preview and A3.
-  const contour = new Path2D();
+  const leftEdge = new Int32Array(height);
+  const rightEdge = new Int32Array(height);
   const stripHeight = 128;
   for (let y0 = 0; y0 < height; y0 += stripHeight) {
     const rows = Math.min(stripHeight, height - y0);
@@ -303,7 +231,7 @@ function cleanQuickDesignDTFStormLayer(bg, width, height, palette) {
     for (let row = 0; row < rows; row++) {
       let left = width;
       let right = -1;
-      const ny = (y0 + row + 0.5) / height;
+
       for (let col = 0; col < width; col++) {
         const i = (row * width + col) * 4 + 3;
         const alpha = rgba[i];
@@ -318,24 +246,23 @@ function cleanQuickDesignDTFStormLayer(bg, width, height, palette) {
           const luma = .2126 * rgba[i - 3] + .7152 * rgba[i - 2] + .0722 * rgba[i - 1];
           for (let c = i - 3; c < i; c++) rgba[c] = luma + (rgba[c] - luma) * 1.25;
         }
-        rgba[i] = getQuickDesignDTFStormAlpha(alpha, (col + .5) / width, ny);
+        rgba[i] = alpha >= 96 ? 255 : 0;
         if (rgba[i]) {
           left = Math.min(left, col);
           right = col;
         }
       }
-      // Span the outer edges so transparent gaps inside the flames can
-      // still be covered by a solid portrait.
-      if (right >= left) contour.rect(left, y0 + row, right - left + 1, 1);
+      leftEdge[y0 + row] = left;
+      rightEdge[y0 + row] = right;
     }
     bg.putImageData(strip, 0, y0);
   }
-  return contour;
+  return { leftEdge, rightEdge, width, height };
 }
 
 /**
  * STORM-reference texture: use ONLY the selected EXISTING GDP background
- * graphic, contained in a separate layer and feathered at its top/side edges.
+ * graphic, fitted intact on a separate layer.
  * No baked-in customer faces, no opaque rectangular backdrop and no external
  * art generation. Actual names are always ABOVE the pets.
  */
@@ -347,30 +274,39 @@ function paintStormBottom(ctx, background) {
   const bg = layer.getContext('2d', { alpha: true });
   if (!bg) throw new Error('The design background could not be rendered.');
   bg.scale(detailScale, detailScale);
-  // Preserve the original GDP bitmap colours and vertical position. Only
-  // compress the top background sides; do not crop lightning or warp dogs.
-  const sw = background.naturalWidth || background.width;
-  const sh = background.naturalHeight || background.height;
-  const coverScale = Math.max(PREVIEW_W / sw, PREVIEW_H / sh);
-  bg.imageSmoothingEnabled = true;
-  bg.imageSmoothingQuality = 'high';
-  drawQuickDesignCompressedStorm(bg, background, sw, sh, coverScale);
-
-  bg.globalCompositeOperation = 'destination-in';
-  const horizontal = bg.createLinearGradient(0, 0, PREVIEW_W, 0);
-  horizontal.addColorStop(0, 'rgba(255,255,255,0)');
-  horizontal.addColorStop(.025, 'rgba(255,255,255,1)');
-  horizontal.addColorStop(.975, 'rgba(255,255,255,1)');
-  horizontal.addColorStop(1, 'rgba(255,255,255,0)');
-  bg.fillStyle = horizontal;
-  bg.fillRect(0, 0, PREVIEW_W, PREVIEW_H);
-  bg.globalCompositeOperation = 'source-over';
-  // Organic upper and side feather softens the background behind the dogs,
-  // without reworking a single customer photo or the personalized headline.
-  // A physical DTF white-underbase test remains required before production.
+  // Fit the whole source with a small transparent print margin. The
+  // silhouette comes from the selected asset, including its flame tips.
+  drawContain(bg, background, 4, 4, PREVIEW_W - 8, PREVIEW_H - 8);
   const contour = cleanQuickDesignDTFStormLayer(bg, layer.width, layer.height, flamePalette(background.src));
   ctx.drawImage(layer, 0, 0, PREVIEW_W, PREVIEW_H);
-  return { contour, width: layer.width, height: layer.height };
+  return contour;
+}
+
+// Scale the collage as a unit until every rotated slot and its outline
+// fits inside the template. No clipping mask crosses a photo.
+function fitPortraitGroup(template, count) {
+  const slots = getQuickDesignPhaseCLayout(count);
+  for (let step = 0; step < 96; step++) {
+    const scale = 1 - step / 100;
+    const dx = .5 * (1 - scale);
+    const dy = .55 * (1 - scale);
+    const fits = slots.every(slot => {
+      const cx = dx + (slot.x + slot.w / 2) * scale;
+      const cy = dy + (slot.y + slot.h / 2) * scale;
+      const sin = Math.abs(Math.sin(slot.angle));
+      const cos = Math.abs(Math.cos(slot.angle));
+      const rx = scale * (cos * slot.w / 2 + sin * slot.h * PREVIEW_H / PREVIEW_W / 2 + 6 / PREVIEW_W);
+      const ry = scale * (cos * slot.h / 2 + sin * slot.w * PREVIEW_W / PREVIEW_H / 2 + 6 / PREVIEW_H);
+      const left = (cx - rx) * template.width;
+      const right = (cx + rx) * template.width;
+      for (let y = Math.floor((cy - ry) * template.height); y <= Math.ceil((cy + ry) * template.height); y++) {
+        if (y < 0 || y >= template.height || left < template.leftEdge[y] || right > template.rightEdge[y]) return false;
+      }
+      return true;
+    });
+    if (fits) return { scale, dx, dy };
+  }
+  throw new Error('Choose another background to fit these photos.');
 }
 
 function paintPhaseCPortraits(ctx, images, borderColor) {
@@ -574,10 +510,10 @@ export async function renderQuickDesignArtwork({ photos, backgroundUrl, headline
   // Transparent garment-ready preview: no opaque poster rectangle. The
   // Selected flames frame the headline and connect the overlapping portraits.
   const template = paintStormBottom(ctx, background);
+  const placement = fitPortraitGroup(template, images.length);
   ctx.save();
-  ctx.scale(PREVIEW_W / template.width, PREVIEW_H / template.height);
-  ctx.clip(template.contour);
-  ctx.scale(template.width / PREVIEW_W, template.height / PREVIEW_H);
+  ctx.translate(placement.dx * PREVIEW_W, placement.dy * PREVIEW_H);
+  ctx.scale(placement.scale, placement.scale);
   paintPhaseCPortraits(ctx, images, borderColor);
   ctx.restore();
 
@@ -586,7 +522,7 @@ export async function renderQuickDesignArtwork({ photos, backgroundUrl, headline
   // Preserve real font curvature and final A3 source-resolution rendering.
   const headlineOptions = { fontId, curve, fontSizePercent, premiumStyle };
   const originalHeadlineY = getQuickDesignHeadlineY(images.length);
-  const photoTop = getQuickDesignVisiblePhotoTop(images);
+  const photoTop = placement.dy * PREVIEW_H + placement.scale * getQuickDesignVisiblePhotoTop(images);
   const measuredNameBottom = measureQuickDesignHeadlineBottom(headline,
     originalHeadlineY, accent, headlineOptions);
   const alignedHeadlineY = getQuickDesignHeadlineY(images.length, {

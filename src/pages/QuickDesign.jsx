@@ -11,6 +11,7 @@ import {
   renderQuickDesignNamePreview,
 } from '@/lib/quickDesignCanvas';
 import { requestQuickDesignRemoveBgCutout, checkQuickDesignRemoveBgConnection } from '@/lib/quickDesignRemoveBgClient';
+import { encodeQuickDesignPrint } from '@/lib/quickDesignPrintPng';
 import { detectQuickDesignBackground } from '@/lib/quickDesignTransparency';
 import { PREMIUM_TEXT_STYLES } from '@/lib/customStudioV2PremiumTextStyles';
 import { QUICK_DESIGN_GARMENTS, QUICK_DESIGN_COLORS, QUICK_DESIGN_SIDES, renderQuickDesignGarmentMockup } from '@/lib/quickDesignGarmentMockup';
@@ -70,6 +71,8 @@ export default function QuickDesign() {
   const [customAccent, setAccent] = useState(null);
   const accent = customAccent ?? (/ice|neon|violet|emerald|toxic/.test(backgroundId) ? ACCENTS[1] : ACCENTS[0]);
   const [results, setResults] = useState([]);
+  const [exportBusy, setExportBusy] = useState(false);
+  const [exportError, setExportError] = useState('');
   const [previewBusy, setPreviewBusy] = useState(false);
   const [previewError, setPreviewError] = useState('');
   const [garmentMockup, setGarmentMockup] = useState('');
@@ -210,7 +213,7 @@ export default function QuickDesign() {
       premiumStyle,
     };
     renderQuickDesignArtwork(options).then((canvas) => {
-      if (!cancelled) setResults([{ artwork: canvas.toDataURL('image/png') }]);
+      if (!cancelled) setResults([{ artwork: canvas.toDataURL('image/png'), options }]);
     }).catch((error) => {
       if (!cancelled) {
         setResults([]);
@@ -219,6 +222,23 @@ export default function QuickDesign() {
     }).finally(() => { if (!cancelled) setPreviewBusy(false); });
     return () => { cancelled = true; };
   }, [photos, selectedBackground, headline, subline, accent, borderColor, fontId, curve, fontSizePercent, premiumStyle, placementChosen, fontsReady]);
+
+  async function downloadPrintArtwork() {
+    if (!selectedResult || exportBusy) return;
+    setExportBusy(true);
+    setExportError('');
+    try {
+      const canvas = await renderQuickDesignArtwork({ ...selectedResult.options, outputSize: 'a3' });
+      const png = await encodeQuickDesignPrint(canvas);
+      const url = URL.createObjectURL(png);
+      downloadSample(url, 'GDP-artwork-A3-300dpi.png');
+      window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch {
+      setExportError('Could not save the A3 file on this device. Your design is still available.');
+    } finally {
+      setExportBusy(false);
+    }
+  }
 
   // This miniature uses exactly the same curved lettering painter as the
   // final artwork, not straight CSS text pretending to be a curved preview.
@@ -513,8 +533,10 @@ export default function QuickDesign() {
                 )}
               </div>
               <p className="mt-2 text-xs text-white/55">Select one side only. Front and Back are separate printing options.</p>
-              {shareMessage && <p role="status" className="mt-2 text-sm text-amber-200">{shareMessage}</p>}
+              {exportError && <p role="alert" className="mt-2 text-sm text-red-200">{exportError}</p>}
+            {shareMessage && <p role="status" className="mt-2 text-sm text-amber-200">{shareMessage}</p>}
           </> : <p className="mt-3 text-xs text-white/55">Select Black or White to choose Front or Back.</p>}
+            {exportError && <p role="alert" className="mt-2 text-sm text-red-200">{exportError}</p>}
             {shareMessage && <p role="status" className="mt-2 text-sm text-amber-200">{shareMessage}</p>}
           </> : <p className="mt-3 text-xs text-white/55">Select a garment to choose its colour and print side.</p>}
           {placementChosen && <p role="status" data-gdp-garment-choice="true" className="mt-3 flex items-center gap-2 text-sm font-semibold text-lime-200"><CheckCircle2 size={16}/> {selectedColor.label} {selectedGarment.label} · {garmentSide === 'front' ? 'Front' : 'Back'} printing selected</p>}
@@ -662,8 +684,10 @@ export default function QuickDesign() {
             <div className="mt-4 flex flex-wrap gap-2">
               <button type="button" onClick={() => downloadSample(selectedMockup, 'GDP-' + garmentColor + '-' + garment + '-' + garmentSide + '-mockup.jpg')} className={BTN + ' bg-white text-black hover:bg-white/90'}><Download size={16}/> Save mockup</button>
               <button type="button" onClick={() => downloadSample(selectedResult.artwork, 'GDP-artwork-preview.png')} className={BTN + ' border border-white/20 hover:bg-white/10'}><Download size={16}/> Save artwork preview</button>
+              <button type="button" disabled={exportBusy} onClick={downloadPrintArtwork} className={BTN + ' border border-white/20 hover:bg-white/10'}><Download size={16}/>{exportBusy ? 'Preparing A3…' : 'Save A3 PNG · 300 DPI'}</button>
               <button type="button" onClick={() => shareFiles(selectedMockup, 'GDP-' + garmentColor + '-' + garment + '-' + garmentSide + '-mockup.jpg', photos.map((item) => item.file))} className={BTN + ' border border-white/20 hover:bg-white/10'}><Share2 size={16}/> Share mockup + photos</button>
             </div>
+            {exportError && <p role="alert" className="mt-2 text-sm text-red-200">{exportError}</p>}
             {shareMessage && <p role="status" className="mt-2 text-sm text-amber-200">{shareMessage}</p>}
           </> : <p className="rounded-xl bg-black/20 p-6 text-center text-sm text-white/60">Your selected garment preview will appear here.</p>}
         </section>
@@ -685,7 +709,8 @@ export default function QuickDesign() {
               <button type="button" onClick={() => downloadSample('data:text/plain;charset=utf-8,' + encodeURIComponent(submitted.summary), 'GDP-design-request.txt')} className={BTN + ' border border-white/20'}>Save summary</button>
               <button type="button" onClick={() => downloadSample(submitted.mockup, submitted.filename)} className={BTN + ' bg-lime-300 text-black'}><Download size={16}/> Save selected mockup</button>
               <button type="button" onClick={() => shareFiles(submitted.mockup, submitted.filename, submitted.originals)} className={BTN + ' border border-white/20'}><Share2 size={16}/> Share mockup and originals</button>
-              {shareMessage && <p role="status" className="w-full text-sm text-amber-200">{shareMessage}</p>}
+              {exportError && <p role="alert" className="mt-2 text-sm text-red-200">{exportError}</p>}
+            {shareMessage && <p role="status" className="w-full text-sm text-amber-200">{shareMessage}</p>}
             </div>
           </div> :
           <form onSubmit={submitRequest} className="space-y-4">
