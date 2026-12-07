@@ -140,6 +140,32 @@ function trimmedAlphaBounds(image) {
   return { x: x0, y: y0, w: Math.max(1, x1 - x0), h: Math.max(1, y1 - y0) };
 }
 
+// Contrast is strongest in midtones. Taper it toward both endpoints
+// and limit chroma expansion to the available RGB headroom.
+function refinePortraitPixels(pixels) {
+  for (let i = 0; i < pixels.length; i += 4) {
+    if (pixels[i + 3] < 100) {
+      pixels[i + 3] = 0;
+      continue;
+    }
+    pixels[i + 3] = 255;
+    const r = pixels[i], g = pixels[i + 1], b = pixels[i + 2];
+    const luma = .2126 * r + .7152 * g + .0722 * b;
+    const t = luma / 255;
+    const midtone = 4 * t * (1 - t);
+    const adjustment = midtone * (.24 * (luma - 128) - 5);
+    const tone = luma + (adjustment > 0 ? adjustment * .3 : adjustment);
+    const high = Math.max(r, g, b) - luma;
+    const low = luma - Math.min(r, g, b);
+    const vibrance = 1 + .24 * midtone * (1 - (high + low) / 255);
+    const gain = Math.min(vibrance, high > 0 ? (255 - tone) / high : vibrance,
+      low > 0 ? tone / low : vibrance);
+    pixels[i] = tone + gain * (r - luma);
+    pixels[i + 1] = tone + gain * (g - luma);
+    pixels[i + 2] = tone + gain * (b - luma);
+  }
+}
+
 function paintPortrait(ctx, image, slot, borderColor) {
   const x = slot.x * PREVIEW_W;
   const y = slot.y * PREVIEW_H;
@@ -169,12 +195,7 @@ function paintPortrait(ctx, image, slot, borderColor) {
   const stripHeight = 128;
   for (let top = 0; top < layer.height; top += stripHeight) {
     const strip = layerCtx.getImageData(0, top, layer.width, Math.min(stripHeight, layer.height - top));
-    const pixels = strip.data;
-    for (let i = 0; i < pixels.length; i += 4) {
-      if (!pixels[i + 3]) continue;
-      pixels[i + 3] = pixels[i + 3] < 100 ? 0 : 255;
-
-    }
+    refinePortraitPixels(strip.data);
     layerCtx.putImageData(strip, 0, top);
   }
 
