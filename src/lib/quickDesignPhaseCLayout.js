@@ -22,7 +22,7 @@ const LOW_CENTER = Object.freeze({ x: .29, y: .80, w: .42, h: .19, angle: 0, z: 
 const LOW_LEFT = Object.freeze({ x: .12, y: .80, w: .40, h: .19, angle: -.008, z: 3, role: 'foreground' });
 const LOW_RIGHT = Object.freeze({ x: .48, y: .80, w: .40, h: .19, angle: .008, z: 4, role: 'foreground' });
 
-export function getQuickDesignPhaseCLayout(photoCount = 5) {
+function getPortraitSlots(photoCount) {
   const count = Math.max(0, Math.min(5, Number(photoCount) || 0));
   if (count === 0) return [];
   if (count === 1) return [{ ...HERO, x: .13, y: .25, w: .74, h: .69 }];
@@ -37,6 +37,17 @@ export function getQuickDesignPhaseCLayout(photoCount = 5) {
   ];
   if (count === 4) return [HERO, LEFT, RIGHT, LOW_CENTER].map(slot => ({ ...slot }));
   return [HERO, LEFT, RIGHT, LOW_LEFT, LOW_RIGHT].map(slot => ({ ...slot }));
+}
+
+// Leave room for the template around the lower portraits and their keylines.
+export function getQuickDesignPhaseCLayout(photoCount = 5) {
+  return getPortraitSlots(photoCount).map(slot => ({
+    ...slot,
+    x: .075 + slot.x * .85,
+    y: .015 + slot.y * .92,
+    w: slot.w * .85,
+    h: slot.h * .92,
+  }));
 }
 
 /**

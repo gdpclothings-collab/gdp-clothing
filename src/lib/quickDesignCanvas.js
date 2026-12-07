@@ -294,12 +294,15 @@ function flamePalette(source) {
 function cleanQuickDesignDTFStormLayer(bg, width, height, palette) {
   // Small row strips avoid a single 70MB+ getImageData allocation during A3.
   // Pixel-coordinate masks have the SAME proportions on preview and A3.
+  const contour = new Path2D();
   const stripHeight = 128;
   for (let y0 = 0; y0 < height; y0 += stripHeight) {
     const rows = Math.min(stripHeight, height - y0);
     const strip = bg.getImageData(0, y0, width, rows);
     const rgba = strip.data;
     for (let row = 0; row < rows; row++) {
+      let left = width;
+      let right = -1;
       const ny = (y0 + row + 0.5) / height;
       for (let col = 0; col < width; col++) {
         const i = (row * width + col) * 4 + 3;
@@ -316,10 +319,18 @@ function cleanQuickDesignDTFStormLayer(bg, width, height, palette) {
           for (let c = i - 3; c < i; c++) rgba[c] = luma + (rgba[c] - luma) * 1.25;
         }
         rgba[i] = getQuickDesignDTFStormAlpha(alpha, (col + .5) / width, ny);
+        if (rgba[i]) {
+          left = Math.min(left, col);
+          right = col;
+        }
       }
+      // Span the outer edges so transparent gaps inside the flames can
+      // still be covered by a solid portrait.
+      if (right >= left) contour.rect(left, y0 + row, right - left + 1, 1);
     }
     bg.putImageData(strip, 0, y0);
   }
+  return contour;
 }
 
 /**
@@ -334,7 +345,7 @@ function paintStormBottom(ctx, background) {
   layer.width = Math.ceil(PREVIEW_W * detailScale);
   layer.height = Math.ceil(PREVIEW_H * detailScale);
   const bg = layer.getContext('2d', { alpha: true });
-  if (!bg) return;
+  if (!bg) throw new Error('The design background could not be rendered.');
   bg.scale(detailScale, detailScale);
   // Preserve the original GDP bitmap colours and vertical position. Only
   // compress the top background sides; do not crop lightning or warp dogs.
@@ -357,8 +368,9 @@ function paintStormBottom(ctx, background) {
   // Organic upper and side feather softens the background behind the dogs,
   // without reworking a single customer photo or the personalized headline.
   // A physical DTF white-underbase test remains required before production.
-  cleanQuickDesignDTFStormLayer(bg, layer.width, layer.height, flamePalette(background.src));
+  const contour = cleanQuickDesignDTFStormLayer(bg, layer.width, layer.height, flamePalette(background.src));
   ctx.drawImage(layer, 0, 0, PREVIEW_W, PREVIEW_H);
+  return { contour, width: layer.width, height: layer.height };
 }
 
 function paintPhaseCPortraits(ctx, images, borderColor) {
@@ -561,8 +573,13 @@ export async function renderQuickDesignArtwork({ photos, backgroundUrl, headline
 
   // Transparent garment-ready preview: no opaque poster rectangle. The
   // Selected flames frame the headline and connect the overlapping portraits.
-  paintStormBottom(ctx, background);
+  const template = paintStormBottom(ctx, background);
+  ctx.save();
+  ctx.scale(PREVIEW_W / template.width, PREVIEW_H / template.height);
+  ctx.clip(template.contour);
+  ctx.scale(template.width / PREVIEW_W, template.height / PREVIEW_H);
   paintPhaseCPortraits(ctx, images, borderColor);
+  ctx.restore();
 
   // Place the name about 0.1 inch above the ACTUAL photo cutout edge, using
   // solid letter pixels rather than the blurred shadow as the measuring edge.
