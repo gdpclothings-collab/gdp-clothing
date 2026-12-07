@@ -142,19 +142,35 @@ function trimmedAlphaBounds(image) {
 
 // Contrast is strongest in midtones. Taper it toward both endpoints
 // and limit chroma expansion to the available RGB headroom.
-function refinePortraitPixels(pixels) {
+function refinePortraitPixels(pixels, width, radius) {
+  const rowLuma = new Float32Array(width);
   for (let i = 0; i < pixels.length; i += 4) {
+    const x = (i / 4) % width;
+    if (x === 0) {
+      for (let col = 0; col < width; col++) {
+        const j = i + col * 4;
+        rowLuma[col] = pixels[j + 3] >= 100
+          ? .2126 * pixels[j] + .7152 * pixels[j + 1] + .0722 * pixels[j + 2] : -1;
+      }
+    }
     if (pixels[i + 3] < 100) {
       pixels[i + 3] = 0;
       continue;
     }
     pixels[i + 3] = 255;
     const r = pixels[i], g = pixels[i + 1], b = pixels[i + 2];
-    const luma = .2126 * r + .7152 * g + .0722 * b;
+    const luma = rowLuma[x];
     const t = luma / 255;
     const midtone = 4 * t * (1 - t);
     const adjustment = midtone * (.24 * (luma - 128) - 5);
-    const tone = luma + (adjustment > 0 ? adjustment * .3 : adjustment);
+    // Deepen existing small shadow lines in light fur without brightening
+    // highlights or sampling transparent pixels along the silhouette.
+    const left = rowLuma[Math.max(0, x - radius)];
+    const right = rowLuma[Math.min(width - 1, x + radius)];
+    const localShadow = left >= 0 && right >= 0 ? Math.max(0, (left + right) / 2 - luma) : 0;
+    const lightFur = Math.max(0, Math.min(1, (luma - 105) / 55, (250 - luma) / 30));
+    const tone = luma + (adjustment > 0 ? adjustment * .3 : adjustment)
+      - lightFur * Math.min(9, .48 * localShadow);
     const high = Math.max(r, g, b) - luma;
     const low = luma - Math.min(r, g, b);
     const vibrance = 1 + .24 * midtone * (1 - (high + low) / 255);
@@ -195,7 +211,7 @@ function paintPortrait(ctx, image, slot, borderColor) {
   const stripHeight = 128;
   for (let top = 0; top < layer.height; top += stripHeight) {
     const strip = layerCtx.getImageData(0, top, layer.width, Math.min(stripHeight, layer.height - top));
-    refinePortraitPixels(strip.data);
+    refinePortraitPixels(strip.data, layer.width, Math.max(1, Math.round(2 * detailScale)));
     layerCtx.putImageData(strip, 0, top);
   }
 
@@ -327,6 +343,45 @@ function fitPortraitGroup(template, slots, startScale = 1, lift = 0) {
     if (fits) return { scale, dx, dy };
   }
   throw new Error('Choose another background to fit these photos.');
+}
+
+// Taper bright yellow flame colour around the upper part of a fitted
+// portrait. Work on the backdrop before compositing any portrait or text.
+function softenFlameBehindFaces(ctx, slots, images) {
+  const matrix = ctx.getTransform();
+  slots.forEach((slot, index) => {
+    const image = images[index];
+    const fit = getQuickDesignSubjectFit(image.naturalWidth, image.naturalHeight,
+      slot.w * PREVIEW_W, slot.h * PREVIEW_H, trimmedAlphaBounds(image));
+    const cx = matrix.e + matrix.a * (slot.x * PREVIEW_W + fit.x + fit.imageW / 2);
+    const cy = matrix.f + matrix.d * (slot.y * PREVIEW_H + fit.y + fit.imageH * .3);
+    const rx = fit.imageW * matrix.a * .82;
+    const ry = fit.imageH * matrix.d * .46;
+    const left = Math.max(0, Math.floor(cx - rx));
+    const right = Math.min(ctx.canvas.width, Math.ceil(cx + rx));
+    const bottom = Math.min(ctx.canvas.height, Math.ceil(cy + ry));
+    if (right <= left) return;
+    for (let y = Math.max(0, Math.floor(cy - ry)); y < bottom; y += 128) {
+      const strip = ctx.getImageData(left, y, right - left, Math.min(128, bottom - y));
+      const pixels = strip.data;
+      for (let row = 0; row < strip.height; row++) {
+        const v = (y + row + .5 - cy) / ry;
+        for (let col = 0; col < strip.width; col++) {
+          const i = 4 * (row * strip.width + col);
+          const r = pixels[i], g = pixels[i + 1], b = pixels[i + 2];
+          if (!pixels[i + 3] || r < 185 || g < 125 || g <= b) continue;
+          const u = (left + col + .5 - cx) / rx;
+          const weight = Math.max(0, 1 - u * u - v * v);
+          const yellow = Math.min(1, (r - 185) / 50, (g - 125) / 60, (g - b) / 65);
+          const gain = 1 - .19 * weight * yellow;
+          pixels[i] = r * gain;
+          pixels[i + 1] = g * gain;
+          pixels[i + 2] = b * gain;
+        }
+      }
+      ctx.putImageData(strip, left, y);
+    }
+  });
 }
 
 function paintPhaseCPortraits(ctx, images, borderColor) {
@@ -532,7 +587,8 @@ export async function renderQuickDesignArtwork({ photos, backgroundUrl, headline
   const template = paintStormBottom(ctx, background);
   const slots = getQuickDesignPhaseCLayout(images.length);
   let placement = fitPortraitGroup(template, slots);
-  if (/\/(?:flame-[^/]+|cosmic-storm-firestorm)\.webp$/.test(background.src)) {
+  const flameTemplate = /\/(?:flame-[^/]+|cosmic-storm-firestorm)\.webp$/.test(background.src);
+  if (flameTemplate) {
     // Flame tips narrow the frame. Check the fitted photo rectangle inside
     // each slot so unused space around a portrait does not limit its size.
     const portraits = slots.map((slot, index) => {
@@ -552,6 +608,7 @@ export async function renderQuickDesignArtwork({ photos, backgroundUrl, headline
   ctx.save();
   ctx.translate(placement.dx * PREVIEW_W, placement.dy * PREVIEW_H);
   ctx.scale(placement.scale, placement.scale);
+  if (flameTemplate) softenFlameBehindFaces(ctx, slots, images);
   paintPhaseCPortraits(ctx, images, borderColor);
   ctx.restore();
 
