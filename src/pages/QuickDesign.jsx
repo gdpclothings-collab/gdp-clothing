@@ -84,6 +84,7 @@ export default function QuickDesign() {
   const [customer, setCustomer] = useState({ name: '', email: '', phone: '', size: 'M', quantity: 1, notes: '', website: '' });
   const [rightsConfirmed, setRightsConfirmed] = useState(false);
   const [sending, setSending] = useState(false);
+  const [attach, setAttach] = useState(false);
   const [submitted, setSubmitted] = useState(null);
   const [shareMessage, setShareMessage] = useState('');
   const [sendError, setSendError] = useState('');
@@ -303,6 +304,7 @@ export default function QuickDesign() {
       return { id: crypto.randomUUID(), url, file, bgStatus: 'inspecting', cutoutUrl: '' };
     });
     setSubmitted(null);
+    setAttach(false);
     setPhotos((current) => [...current, ...items]);
   };
 
@@ -331,6 +333,7 @@ export default function QuickDesign() {
   const reset = () => {
     urlsRef.current.forEach((url) => URL.revokeObjectURL(url));
     urlsRef.current.clear();
+    setAttach(false);
     setPhotos([]);
     cutoutRunRef.current += 1;
     setHeadline('');
@@ -395,7 +398,7 @@ export default function QuickDesign() {
     try {
       const params = new URLSearchParams(location.search);
       const notes = [
-        '[GDP QUICK DESIGN MVP — contact and choices only; original photos and previews are NOT uploaded by this form]',
+        attach ? '[GDP Quick Design with review copies]' : '[GDP QUICK DESIGN MVP — contact and choices only; original photos and previews are NOT uploaded by this form]',
         'Preview: Phase C STORM-style garment mockup (one print side only)',
         'Background: ' + (selectedBackground?.name || backgroundId) + ' (' + backgroundId + ')',
         'Headline: ' + headline.trim().slice(0, 36),
@@ -430,6 +433,7 @@ export default function QuickDesign() {
         return;
       }
       const response = await salesLeadApi.submit({
+        ...(attach ? { photoConsent: true, previews: await makePreviews(selectedMockup, receipt.originals) } : {}),
         customerName: customer.name.trim(),
         customerEmail: customer.email.trim(),
         customerPhone: customer.phone.trim(),
@@ -448,7 +452,7 @@ export default function QuickDesign() {
         website: customer.website,
       });
       if (!response?.accepted || !response.id) throw new Error('GDP could not confirm receipt. Keep your mockup and originals.');
-      setSubmitted({ ...receipt, id: response.id, duplicate: response.duplicate, summary: 'GDP request ' + response.id + '\n' + receipt.summary });
+      setSubmitted({ ...receipt, id: response.id, attached: attach, summary: 'GDP request ' + response.id + '\n' + receipt.summary });
     } catch (error) {
       if (receipt) setSubmitted({ ...receipt, unconfirmed: true });
       else setSendError(error?.message || 'Your request could not be prepared. Please try again.');
@@ -701,8 +705,8 @@ export default function QuickDesign() {
           <p className="mb-5 text-sm leading-6 text-white/65">Your garment, colour and print side were selected in Step 1. This is a design request, not a purchase or payment.</p>
           {submitted ? <div role="status" className="rounded-xl border border-emerald-400/40 bg-emerald-500/10 p-5">
             <CheckCircle2 className="text-emerald-300" size={26} />
-            <h3 className="mt-2 text-xl font-black">{submitted.unconfirmed ? 'GDP could not confirm receipt.' : isCloudflareBranchPreview ? 'Your request is ready to send.' : submitted.duplicate ? 'GDP already has a recent request from you.' : 'GDP received your design choices.'}</h3>
-            <p className="mt-2 text-sm leading-6 text-white/75">{submitted.unconfirmed ? 'Use the manual handoff below. ' : isCloudflareBranchPreview ? 'Nothing has been submitted. ' : 'Request reference: ' + submitted.id + '. '}{submitted.duplicate && 'Your latest changes were not recorded. '}Send the summary, mockup and {submitted.originals.length} original photo file(s) in your GDP Marketplace conversation or email reply.</p>
+            <h3 className="mt-2 text-xl font-black">{submitted.unconfirmed ? 'GDP could not confirm receipt.' : isCloudflareBranchPreview ? 'Your request is ready to send.' : submitted.attached ? 'GDP received your choices and review copies.' : 'GDP received your design choices.'}</h3>
+            <p className="mt-2 text-sm leading-6 text-white/75">{submitted.unconfirmed ? 'Use the manual handoff below. ' : isCloudflareBranchPreview ? 'Nothing has been submitted. ' : 'Request reference: ' + submitted.id + '. '}{submitted.attached ? 'For printing, send the ' : 'Send the summary, mockup and '}{submitted.originals.length} original photo file(s) in your GDP Marketplace conversation or email reply.</p>
             <button type="button" onClick={() => setSubmitted(null)} className={BTN + ' mt-2 border border-white/20'}>Edit request details</button>
             <Field title="Request summary to copy"><textarea readOnly rows={5} className={INPUT} value={submitted.summary} onFocus={(event) => event.target.select()} /></Field>
             <div className="mt-3 flex flex-wrap gap-2">
@@ -728,12 +732,16 @@ export default function QuickDesign() {
             </label>
             <div className="hidden" aria-hidden="true"><label>Website<input tabIndex={-1} autoComplete="off" value={customer.website} onChange={(e) => updateCustomer('website', e.target.value)}/></label></div>
             {sendError && <p role="alert" className="rounded-lg bg-red-950/60 p-3 text-sm text-red-200">{sendError}</p>}
+            {!isCloudflareBranchPreview && import.meta.env.VITE_QUOTE_PREVIEWS === 'true' &&
+              <label className="flex gap-2 text-sm"><input type="checkbox" checked={attach} disabled={sending}
+                onChange={event => setAttach(event.target.checked)} />
+                I agree to send smaller copies of this mockup and photos to GDP for private quote review.</label>}
             <button type="submit" disabled={!placementChosen || !selectedMockup || previewBusy || garmentBusy || cutoutPending || sending || !headline.trim()} className={BTN + ' w-full bg-lime-300 py-3 text-black hover:bg-lime-200'}>
               {sending ? <Loader2 className="animate-spin" size={18}/> : <ShieldCheck size={18}/>}
               {sending ? 'Sending your request…' : (isCloudflareBranchPreview ? 'Prepare Marketplace request' : 'Submit design request')}
               {!sending && <ArrowRight size={18}/>}
             </button>
-            <p className="text-xs leading-5 text-white/55">{isCloudflareBranchPreview ? 'Prepare a copy on your device to send yourself.' : 'GDP receives your contact details and design choices. Send your mockup and original photos separately.'}</p>
+            <p className="text-xs leading-5 text-white/55">{isCloudflareBranchPreview ? 'Prepare a copy on your device to send yourself.' : attach ? 'Send full-quality originals separately for printing.' : 'GDP receives your contact details and design choices. Send your mockup and original photos separately.'}</p>
           </form>}
           <p className="mt-5 text-xs text-white/55">Need full editing instead? <Link to="/custom-studio" className="font-bold text-lime-300 underline">Open the original GDP Custom Studio</Link>.</p>
         </section>
@@ -754,4 +762,27 @@ export default function QuickDesign() {
       garmentSide,
     }} />}
   </div>;
+}
+
+async function makePreviews(mockup, originals) {
+  const copies = [];
+  for (const source of [mockup, ...originals]) {
+    const image = new Image();
+    image.src = typeof source === 'string' ? source : URL.createObjectURL(source);
+    try {
+      await image.decode();
+      const canvas = document.createElement('canvas');
+      const scale = Math.min(1, 480 / Math.max(image.width, image.height));
+      canvas.width = Math.max(1, Math.round(image.width * scale));
+      canvas.height = Math.max(1, Math.round(image.height * scale));
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = 'white';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+      copies.push(canvas.toDataURL('image/jpeg', 0.72).split(',')[1]);
+    } finally {
+      if (typeof source !== 'string') URL.revokeObjectURL(image.src);
+    }
+  }
+  return copies;
 }

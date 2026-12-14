@@ -31,10 +31,20 @@ function clean(value, max = 1000) {
   return String(value ?? "").trim().slice(0, max);
 }
 
+// Retain only the last unconfirmed attempt in memory, never URLs or persistent storage.
+let pending;
+const hex = bytes => Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
+
 export const salesLeadApi = {
   async submit(payload) {
+    const encoded = new TextEncoder().encode(JSON.stringify(payload));
+    const fingerprint = hex(new Uint8Array(await crypto.subtle.digest("SHA-256", encoded)));
+    if (pending?.fingerprint !== fingerprint) {
+      pending = { fingerprint, requestToken: hex(crypto.getRandomValues(new Uint8Array(32))) };
+    }
+    const attempt = pending;
     const { data, error } = await supabase.functions.invoke("submit-sales-lead", {
-      body: payload,
+      body: { ...payload, requestToken: attempt.requestToken },
     });
 
     if (error) {
@@ -44,7 +54,15 @@ export const salesLeadApi = {
       throw new Error(data.message || "Unable to submit your request.");
     }
 
-    return data?.data || data;
+    const receipt = data?.data || data;
+    if (pending === attempt && receipt?.accepted && receipt.id) pending = undefined;
+    return receipt;
+  },
+
+  async previews(id) {
+    const { data, error } = await supabase.from("quote_previews").select("position,jpeg_base64").eq("lead_id", id).order("position");
+    if (error) throw error;
+    return data;
   },
 
   async list() {

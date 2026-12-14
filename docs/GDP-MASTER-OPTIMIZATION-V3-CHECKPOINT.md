@@ -1,0 +1,21 @@
+# GDP Master Optimization V3
+
+Parent 892dcd41a23011c1b18b3ce6850391373e1d999f on gdp-master-optimization-v1. **NO-GO for release.** Branch code only. No deployment, production SQL writes, payments, remote infrastructure, remove.bg calls or changes to Live Mode, tax, WELCOME10 or MFA settings. Production schema metadata read only. V2 synthetic and database performance checks skipped.
+
+## PASS in isolation
+
+- GDP Vite build in Chromium at 1440×1000 and 360×800. Test guest cart, checkout form, Saskatoon pickup and payment route worked. The local checkoutConfig response supplied $2.10 tax for $35, Pay showed $37.10 disabled and terms started unchecked. Observed bootstrap request, no createOrder or createIntent. External requests blocked. This covers UI only, with no working Stripe Element or hosted tax service.
+- Real Quick Design form at 390×844 through a local Node adapter executing the TypeScript handler with PostgreSQL 17.11. Opt-in saved mockup and one test photo. Default off sent no images. Simulated lost response showed manual handoff. Unchanged retry reused the token and produced no extra row.
+- Four concurrent submissions returned one receipt. Changed quantity or photos conflicted. Independent same-email Custom Orders submission succeeded. Receipt contains accepted and id only. Invalid token, missing consent, foreign path, malformed JPEG, count and size limits rejected. Invalid attachment insert rolled back the lead and receipt.
+- Local SCRAM logins for two customers could see zero quotes and zero previews at both simulated assurance levels. Reviewer saw zero at AAL1 and expected rows at AAL2. None could read private receipts or invoke the service RPC. Local test recreates relevant column types, uses permissive baseline SELECT to exercise restrictive policies and substitutes admin and JWT helpers. No hosted JWT, actual MFA challenge or existing order policies tested. Rate limiter stubbed as allowed.
+- npm run lint, typecheck, build (large chunk warning), verify-quick-design-mvp, verify-checkout-terms-hotfix, verify-gdp-pst-only-checkout-safeguard-v1 and verify-invoice-checkout-isolation passed. Deno JPEG round trip passed. Deno typecheck passed with npm dependencies installed locally and the JSR edge declaration replaced by the corresponding npm package declaration in a disposable copy.
+
+## BLOCKED and next checks
+
+- Supabase listed only production and no isolated branch. No new hosted resource was verified free or provisioned. Stripe connector exposed only GDP Live Mode. Cloud Browser required login and no verified isolated receiver was available. No genuine Stripe test signatures, delivery, replay, failure or refund tests. Require a verified isolated test destination and sandbox access.
+- Verify deployed isolated checkout, real Supabase customer sessions, order and file separation, service permissions, rate limits, MFA, full regressions, Deno edge CPU and memory budgets, and retention/storage limits before release. No new failures in completed checks. Hosted checks remain open.
+- V3 uses bounded inline JPEG review copies (mockup first, up to five photos) in a separate RLS table with cascading deletion. No signed upload URLs or storage paths. Full resolution originals still require manual handoff. Preview flags default off. Do not enable hosted uploads until cost and retention are approved. Review strict AAL2 policy with existing admin enrollment flow. Coordinate migration, function and frontend because old clients lack requestToken. Retry memory ends on reload or a changed request. Full browser smoke suite not run.
+
+## Reproduction
+
+Use a disposable local workspace with Node 24, npm ci, Playwright, Chromium, pg, jpeg-js 0.4.4 and PostgreSQL 17.11 binaries. Build with VITE_SUPABASE_URL=http://127.0.0.1:54321, VITE_SUPABASE_PUBLISHABLE_KEY=local-only and VITE_QUOTE_PREVIEWS=true. Run vite preview on 127.0.0.1 port 5173 with strictPort. Set CHROMIUM_PATH to the executable and PG_BIN to the PostgreSQL bin directory. Run node scripts/isolated-checkout.cjs and bash scripts/isolated-quotes.sh. The second starts and removes a password-protected disposable loopback cluster. It uses a local adapter for RPC and environment flags. Never supply production credentials.

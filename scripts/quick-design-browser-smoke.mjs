@@ -23,7 +23,7 @@ try {
       if (url.pathname.endsWith('/submit-sales-lead')) {
         leads.push(route.request().postDataJSON());
         if (viewport.width === 390) return route.fulfill({ status: 503, json: { error: true } });
-        return route.fulfill({ json: { data: { accepted: true, id: 'qa-lead', duplicate: viewport.width === 768 } } });
+        return route.fulfill({ json: { data: { accepted: true, id: 'qa-lead' } } });
       }
       return route.abort();
     });
@@ -444,7 +444,7 @@ try {
     await page.getByRole('checkbox', { name: /I have permission/ }).check();
     await page.getByRole('button', { name: preview ? 'Prepare Marketplace request' : 'Submit design request' }).click();
     const expectedHeading = preview ? 'Your request is ready to send.' : viewport.width === 390 ? 'GDP could not confirm receipt.' :
-      viewport.width === 768 ? 'GDP already has a recent request from you.' : 'GDP received your design choices.';
+      'GDP received your design choices.';
     await page.getByRole('heading', { name: expectedHeading }).waitFor();
     const summary = await page.getByLabel('Request summary to copy').inputValue();
     assert.ok(summary.includes('Main: opaque-test-photo-4.png'));
@@ -454,6 +454,8 @@ try {
     if (!preview) {
       assert.ok(leads[0].notes.includes('Main: opaque-test-photo-4.png'));
       assert.ok(!JSON.stringify(leads[0]).includes('data:image'));
+      assert.match(leads[0].requestToken, /^[a-f0-9]{64}$/);
+      assert.equal(leads[0].previews, undefined);
       assert.equal(leads[0].customerEmail, 'qa@example.invalid');
     }
     const save = async (name) => {

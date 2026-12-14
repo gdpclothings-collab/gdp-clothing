@@ -203,6 +203,7 @@ export default function SalesLeads() {
                   <Detail label="Source" value={selected.utm_source || selected.source || "—"} />
                 </div>
                 {selected.notes ? <div className="mt-4 rounded-xl bg-[#f7f7f8] p-3 text-sm leading-6 text-[#555961]"><div className="mb-1 text-xs font-extrabold uppercase tracking-wide text-[#777a81]">Customer notes</div>{selected.notes}</div> : null}
+                {selected.source === "quick_design_page" && <QuotePreviews key={selected.id} id={selected.id} />}
               </div>
 
               <div className="space-y-4 p-5">
@@ -277,4 +278,26 @@ function toLocalInputValue(value) {
   if (Number.isNaN(date.getTime())) return "";
   const offset = date.getTimezoneOffset();
   return new Date(date.getTime() - offset * 60_000).toISOString().slice(0, 16);
+}
+
+function QuotePreviews({ id }) {
+  const [images, setImages] = useState(null);
+  const [message, setMessage] = useState("");
+  async function load() {
+    setMessage("Loading…");
+    try {
+      const rows = await salesLeadApi.previews(id);
+      setImages(rows);
+      setMessage(rows.length ? "Review only. Collect full-quality originals for printing." : "No review copies available.");
+    } catch {
+      setMessage("Unable to load previews. Check your MFA session.");
+    }
+  }
+  return <div className="mt-4 text-sm">
+    {!images && <button type="button" className="underline" onClick={load}>View private review copies</button>}
+    <p role="status">{message}</p>
+    <div className="grid grid-cols-2 gap-2">{images?.map(row =>
+      <img key={row.position} alt={row.position === 1 ? "Mockup" : "Photo " + (row.position - 1)}
+        src={"data:image/jpeg;base64," + row.jpeg_base64} />)}</div>
+  </div>;
 }
