@@ -188,7 +188,10 @@ export default function StoreFooter() {
         </div>
 
         <div className="mt-8 flex flex-col gap-2 border-t border-white/10 pt-5 text-[9px] text-white/35 sm:flex-row sm:items-center sm:justify-between sm:text-[10px]">
-          <div>{footer.copyrightText || ("© " + new Date().getFullYear() + " GDP Clothing. All rights reserved.")}</div>
+          <div>
+            <div>{footer.copyrightText || ("© " + new Date().getFullYear() + " GDP Clothing. All rights reserved.")}</div>
+            <div className="mt-1 text-white/60">Designed &amp; Developed by <span className="font-medium">Gerald Pang</span></div>
+          </div>
           <div>Privacy-first custom apparel · Saskatoon, Saskatchewan, Canada</div>
         </div>
       </div>
