@@ -1,0 +1,23 @@
+{
+  "scope": "synthetic Chromium DOM render timing fixture only; no actual route navigation, GDP app or Stripe network",
+  "results": [
+    {
+      "viewport": "desktop",
+      "old_immediate_count": "FAIL as expected",
+      "new_visibility_wait": "PASS",
+      "terms_unchecked": "PASS",
+      "pay_disabled": "PASS",
+      "missing_payment_step_fails_closed": "PASS",
+      "external_network_or_mutation": "NONE"
+    },
+    {
+      "viewport": "mobile",
+      "old_immediate_count": "FAIL as expected",
+      "new_visibility_wait": "PASS",
+      "terms_unchecked": "PASS",
+      "pay_disabled": "PASS",
+      "missing_payment_step_fails_closed": "PASS",
+      "external_network_or_mutation": "NONE"
+    }
+  ]
+}
