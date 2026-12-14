@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { useParams, useSearchParams, Link } from "react-router-dom";
-import { AlertTriangle, CheckCircle2, Clock, Package, Mail } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Clock, RotateCcw, Package, Mail } from "lucide-react";
 import { customerApi } from "@/lib/customerApi";
 import { useCart } from "@/lib/CartContext";
 import { useAuth } from "@/lib/AuthContext";
@@ -55,8 +55,10 @@ export default function OrderConfirmation() {
   }, [orderNumber, token]);
 
   const paid = order?.paymentStatus === "paid";
-  const failed = order?.paymentStatus === "failed" || order?.status === "payment_failed";
-  const pending = Boolean(order && !paid && !failed);
+  const partialRefund = order?.paymentStatus === "partially_refunded";
+  const refunded = partialRefund || order?.paymentStatus === "refunded";
+  const failed = !refunded && (order?.paymentStatus === "failed" || order?.status === "payment_failed");
+  const pending = Boolean(order && !paid && !failed && !refunded);
   const finalizing = pending && !verificationExpired;
   const unavailable = !loading && !order;
 
@@ -69,11 +71,13 @@ export default function OrderConfirmation() {
     clearCart();
   }, [paid, user, clearCart]);
 
-  const heading = paid ? "ORDER CONFIRMED" : failed ? "PAYMENT NOT COMPLETED" : loading ? "VERIFYING PAYMENT" : unavailable ? "ORDER STATUS UNAVAILABLE" : finalizing ? "FINALIZING YOUR ORDER" : "PAYMENT NOT YET CONFIRMED";
+  const heading = partialRefund ? "PARTIAL REFUND" : refunded ? "ORDER REFUNDED" : paid ? "ORDER CONFIRMED" : failed ? "PAYMENT NOT COMPLETED" : loading ? "VERIFYING PAYMENT" : unavailable ? "ORDER STATUS UNAVAILABLE" : finalizing ? "FINALIZING YOUR ORDER" : "PAYMENT NOT YET CONFIRMED";
 
   return (
     <div className="max-w-[800px] mx-auto px-4 py-16 text-center">
-      {paid ? (
+      {refunded ? (
+        <RotateCcw size={64} className="mx-auto text-accent mb-4" />
+      ) : paid ? (
         <CheckCircle2 size={64} className="mx-auto text-accent mb-4" />
       ) : failed ? (
         <AlertTriangle size={64} className="mx-auto text-destructive mb-4" />
@@ -84,7 +88,11 @@ export default function OrderConfirmation() {
       <p className="font-mono text-sm mt-3 text-muted-foreground">ORDER # {orderNumber}</p>
 
       <p className="mt-4 text-muted-foreground max-w-lg mx-auto">
-        {paid
+        {partialRefund
+          ? "Part of your payment has been refunded. The total below shows the original order amount."
+          : refunded
+            ? "Your full payment has been refunded. The total below shows the original order amount."
+          : paid
           ? "Thank you! Your payment has been confirmed by our secure payment system. Your order is saved and ready for the next step."
           : failed
             ? "Your order was saved, but payment was not completed. Your cart has been kept so you can safely try payment again."
@@ -120,7 +128,7 @@ export default function OrderConfirmation() {
             ))}
           </div>
           <div className="flex justify-between font-bold mt-4 pt-3 border-t border-border">
-            <span>Total</span><span className="font-mono">${order.total?.toFixed(2)} CAD</span>
+            <span>{refunded ? "Original total" : "Total"}</span><span className="font-mono">${order.total?.toFixed(2)} CAD</span>
           </div>
           {paid && order.status === "artwork_needed" && (
             <div className="mt-4 bg-accent/10 p-3 text-sm flex items-center gap-2">

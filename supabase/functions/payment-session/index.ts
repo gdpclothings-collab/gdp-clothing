@@ -332,18 +332,21 @@ async function createIntent(req: Request, service: any, body: any) {
     .eq("payment_status", "pending");
   if (orderUpdateError) throw orderUpdateError;
 
-  const { error: checkoutUpdateError } = await service
+  const { data: linkedSession, error: checkoutUpdateError } = await service
     .from("checkout_sessions")
     .update({
       status: "converted",
       stripe_checkout_session_id: null,
+      direct_payment_intent_id: paymentIntent.id,
       stripe_client_secret: paymentIntent.client_secret,
       processing_started_at: null,
       last_activity_at: now,
     })
     .eq("id", tracked.id)
-    .eq("converted_order_id", order.id);
+    .eq("converted_order_id", order.id)
+    .select("id").maybeSingle();
   if (checkoutUpdateError) throw checkoutUpdateError;
+  if (!linkedSession) return respond(req, { error: true, message: "Checkout session changed. Please refresh." }, 409);
 
   return respond(req, {
     configured: true,
