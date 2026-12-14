@@ -42,6 +42,7 @@ export default function Layout() {
       <main className="flex-1">
         <Outlet />
         {productActive && <ProductPageEnhancements />}
+        {!cartActive && !quickDesignActive && <AIAssistant />}
       </main>
       {studioActive && <SeasonalMobileReviewEnhancer />}
       {studioActive && <SeasonalStudioRuntimeGuard />}
@@ -55,7 +56,6 @@ export default function Layout() {
       ) : (
         <StoreFooter />
       )}
-      {!cartActive && !quickDesignActive && <AIAssistant />}
       <CookiePreferences />
       <Welcome10Popup />
     </div>
