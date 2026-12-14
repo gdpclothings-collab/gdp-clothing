@@ -68,7 +68,10 @@ test('all customer upload paths have matching opt-in UI and bounded preview/prod
   // clips at those bounds, using the same saved transform as the previews.
   assert.match(protectedPng, /constrainFreePhotoTransform\(transform/);
   assert.match(protectedPng, /context\.drawImage\(loaded\.image/);
-  assert.match(uploadPng, /constrainUploadArtworkTransform\(artwork, profile, editor\.transform/);
+  assert.match(uploadPng, /uploadArtworkLayers\(editor\)\.filter\(\(layer\) => layer\.visible !== false\)/);
+  assert.match(uploadPng, /for \(const layer of layers\)/);
+  assert.match(uploadPng, /safeTransform = constrainUploadArtworkTransform\(artwork, profile, layer\.transform \|\| \{\}\)/);
+  assert.match(uploadPng, /resolveUploadArtworkPlacement\(artwork, profile, safeTransform\)/);
   assert.match(uploadPng, /output\.context\.drawImage\(loaded\.image/);
   // Seasonal is a separate catalog-artwork pathway and is not changed by V1.
   assert.match(seasonal, /constrainSeasonalArtworkLayer/);

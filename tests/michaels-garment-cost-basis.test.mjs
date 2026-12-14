@@ -38,7 +38,12 @@ test("wholesale can be deliberately restored later without altering supplier ref
 test("the cost reference does not automatically change storefront prices", () => {
   const config = normalizeApparelPricing(DEFAULT_APPAREL_PRICING);
   assert.equal(config.sourcing.automaticPriceAdjustment, false);
-  assert.equal(config.products.tshirt.front[1], 34.99);
-  assert.equal(config.products.hoodie.front[1], 69.99);
+  assert.equal(config.products.tshirt.front[1], 35.99);
+  assert.equal(config.products.hoodie.front[1], 90.99);
+  const changed = structuredClone(config);
+  changed.sourcing.garments.adultTshirt.fallbackRegularCost = 11.99;
+  const updated = normalizeApparelPricing(changed);
+  assert.equal(getGarmentBaseCost(updated.sourcing, "adultTshirt"), 11.99);
+  assert.deepEqual(updated.products, config.products);
   assert.equal(getGarmentBaseCost(config.sourcing, "not-a-garment"), null);
 });
