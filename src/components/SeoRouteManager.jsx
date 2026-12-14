@@ -26,8 +26,8 @@ const ROUTE_META = {
     description: "Design your own custom T-shirt, hoodie or personalized apparel online with GDP Clothing's Custom Studio in Saskatoon, Saskatchewan.",
   },
   "/quick-design": {
-    title: "Free Instant Bootleg T-Shirt Samples | GDP Quick Design",
-    description: "Upload your photos, choose a GDP Clothing bootleg background and instantly compare two free watermarked black T-shirt design samples in your browser.",
+    title: "Personalized Photo Shirts & Hoodies | GDP Quick Design",
+    description: "Create a free preview of a personalized pet or family T-shirt, sweatshirt or hoodie. Choose your colour, print side and photos, then request a quote from GDP Clothing in Saskatoon.",
   },
   "/custom-orders": {
     title: "Custom Clothing & Bulk Apparel Orders | GDP Clothing",

@@ -90,3 +90,16 @@ test("production smoke uses real catalog GET, waits for quotes and blocks mutati
   assert.doesNotMatch(smoke, /wiring-fallback-product/);
   assert.doesNotMatch(smoke, /did not enable after required checkout fields/);
 });
+
+
+test("waits for actual payment render after route navigation and retains failed evidence", () => {
+  const smoke = readFileSync(new URL("../scripts/production-checkout-fast-start-smoke.mjs", import.meta.url), "utf8");
+  const navigation = smoke.indexOf('await page.waitForURL((url) => url.pathname === "/checkout/payment"');
+  const heading = smoke.indexOf('page.getByText(/Step 2 of 2 · Payment & review/i).first().waitFor({ state: "visible", timeout: 15000 })');
+  const surface = smoke.indexOf('page.getByText("Secure payment", { exact: true }).first().waitFor({ state: "visible", timeout: 15000 })');
+  assert.ok(navigation >= 0 && heading > navigation && surface > heading);
+  assert.match(smoke, /checkout-fast-start-failure\.json/);
+  assert.match(smoke, /checkout-fast-start-failure\.png/);
+  assert.match(smoke, /await payButton\.isDisabled\(\)/);
+  assert.match(smoke, /!observedPaymentActions\.includes\("createIntent"\)/);
+});

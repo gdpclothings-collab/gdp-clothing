@@ -98,6 +98,7 @@ async function main() {
     await waitForVerifiedQuote("standard", () => page.locator("#checkout-postal-code").fill("S7K 0J5"));
     await waitForVerifiedQuote("pickup", () => page.getByRole("button", { name: /Local Pickup/i }).first().click());
     await waitForVerifiedQuote("standard", () => page.getByRole("button", { name: /Standard Shipping/i }).first().click());
+    console.log("PASS authoritative Saskatchewan GST 0% / PST 6% quotes for standard shipping, pickup, and standard shipping again.");
 
     const continueButton = page.getByRole("button", { name: /Continue to payment/i }).first();
     await continueButton.waitFor({ state: "visible" });
@@ -111,8 +112,10 @@ async function main() {
     await continueButton.click();
     await page.waitForURL((url) => url.pathname === "/checkout/payment", { timeout: 15000 });
 
-    assert((await page.getByText(/Step 2 of 2 · Payment & review/i).count()) > 0, "Checkout did not reach Payment Step 2.");
-    assert((await page.getByText("Secure payment", { exact: true }).count()) > 0, "Secure payment surface is missing from Payment Step 2.");
+    // A route change may precede React/Suspense rendering. Wait for the actual
+    // visible Step 2 surface; keep the same required content and fail on timeout.
+    await page.getByText(/Step 2 of 2 · Payment & review/i).first().waitFor({ state: "visible", timeout: 15000 });
+    await page.getByText("Secure payment", { exact: true }).first().waitFor({ state: "visible", timeout: 15000 });
     assert((await page.getByText(/Accept the policies above to load secure payment/i).count()) === 0, "Retired policy-gated payment copy is still visible.");
 
     const terms = page.locator('label:has-text("I agree to the") input[type="checkbox"]').first();
@@ -154,6 +157,19 @@ async function main() {
     }, null, 2));
 
     console.log(`PASS checkout Michaels-style deferred payment production smoke (${paymentReadyMs}ms to Stripe ready)`);
+  } catch (error) {
+    // Preserve failure evidence without capturing request bodies or payment data.
+    await page.screenshot({ path: path.join(ARTIFACT_DIR, "checkout-fast-start-failure.png"), fullPage: true }).catch(() => {});
+    await fs.writeFile(path.join(ARTIFACT_DIR, "checkout-fast-start-failure.json"), JSON.stringify({
+      status: "failed",
+      route: new URL(page.url()).pathname,
+      step2Visible: await page.getByText(/Step 2 of 2 · Payment & review/i).first().isVisible().catch(() => false),
+      securePaymentVisible: await page.getByText("Secure payment", { exact: true }).first().isVisible().catch(() => false),
+      observedPaymentActions,
+      blockedActions: blocked.map(({ method, action }) => ({ method, action })),
+      browserErrorCount: pageErrors.length,
+    }, null, 2)).catch(() => {});
+    throw error;
   } finally {
     await context.close();
     await browser.close();
