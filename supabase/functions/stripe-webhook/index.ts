@@ -179,7 +179,8 @@ async function finalizePaidOrder(
     }
   }
 
-  const { error: orderUpdateError } = await service
+  // Recheck at write time so an intervening refund cannot be reversed.
+  const { data: updated, error: orderUpdateError } = await service
     .from("orders")
     .update({
       payment_status: "paid",
@@ -189,8 +190,12 @@ async function finalizePaidOrder(
       fulfillment_status: "unfulfilled",
       stripe_payment_intent_id: paymentIntentId || null,
     })
-    .eq("id", orderId);
+    .eq("id", orderId)
+    .eq("payment_mode", matchedMode)
+    .not("payment_status", "in", "(refunded,partially_refunded)")
+    .select("id").maybeSingle();
   if (orderUpdateError) throw orderUpdateError;
+  if (!updated) return false;
 
   const { error: checkoutCleanupError } = await service
     .from("checkout_sessions")
@@ -253,6 +258,7 @@ async function finalizePaidOrder(
       })
       .eq("id", orderId);
   }
+  return true;
 }
 
 Deno.serve(async (req: Request) => {
@@ -310,6 +316,10 @@ Deno.serve(async (req: Request) => {
           .select("id,discount_code,payment_mode,payment_status,stripe_checkout_session_id,stripe_payment_intent_id,test_inventory_workflow")
           .eq("id", String(orderId)).maybeSingle();
         if (lookupError) throw lookupError;
+        if (existing?.payment_mode === matchedMode &&
+            ["partially_refunded", "refunded"].includes(existing.payment_status)) {
+          return respond({ received: true });
+        }
         const welcome = String(existing?.discount_code || "").trim().toUpperCase() === "WELCOME10";
         if (welcome) {
           // Disabling new WELCOME10 checkouts must NEVER strand a customer who
@@ -324,7 +334,8 @@ Deno.serve(async (req: Request) => {
               paymentIntentId !== binding.paymentIntentId) {
             throw new Error("WELCOME10 verified payment binding failed.");
           }
-          await finalizePaidOrder(service, String(orderId), matchedMode, paymentIntentId);
+          const finalized = await finalizePaidOrder(service, String(orderId), matchedMode, paymentIntentId);
+          if (!finalized) return respond({ received: true });
           const { data: paidOrder, error: paidError } = await service.from("orders")
             .select("id,discount_code,payment_status,payment_mode,stripe_payment_intent_id")
             .eq("id", String(orderId)).maybeSingle();
@@ -370,35 +381,29 @@ Deno.serve(async (req: Request) => {
       }
     }
 
-    if (event.type === "checkout.session.expired") {
+    if (event.type === "checkout.session.expired" || event.type === "checkout.session.async_payment_failed") {
       const session = event.data.object;
       const orderId = session?.metadata?.order_id;
-      if (orderId) {
-        await releaseCheckoutReservations(service, orderId, "expired");
+      if (orderId && session?.id) {
+        // Ignore obsolete sessions before releasing reservations or clearing artwork.
+        const { data: current, error: sessionError } = await service.from("orders")
+          .select("payment_status").eq("id", orderId).eq("payment_mode", matchedMode)
+          .eq("stripe_checkout_session_id", session.id).maybeSingle();
+        if (sessionError) throw sessionError;
+        if (current?.payment_status !== "pending") return respond({ received: true });
+        const expired = event.type === "checkout.session.expired";
+        await releaseCheckoutReservations(service, orderId, expired ? "expired" : "released");
         await resetUnpaidCustomOrderState(service, orderId);
-        await service
-          .from("orders")
-          .update({ payment_status: "failed", status: "payment_failed", fulfillment_status: "unfulfilled" })
-          .eq("id", orderId)
-          .eq("payment_status", "pending");
-      }
-    }
-
-    if (event.type === "checkout.session.async_payment_failed") {
-      const session = event.data.object;
-      const orderId = session?.metadata?.order_id;
-      if (orderId) {
-        await releaseCheckoutReservations(service, orderId);
-        await resetUnpaidCustomOrderState(service, orderId);
-        await service
-          .from("orders")
+        const { error: failureError } = await service.from("orders")
           .update({
             payment_status: "failed",
             status: "payment_failed",
             fulfillment_status: "unfulfilled",
-            stripe_payment_intent_id: session.payment_intent || null,
+            ...(!expired && { stripe_payment_intent_id: session.payment_intent || null }),
           })
-          .eq("id", orderId);
+          .eq("id", orderId).eq("payment_mode", matchedMode)
+          .eq("stripe_checkout_session_id", session.id).eq("payment_status", "pending");
+        if (failureError) throw failureError;
       }
     }
 
@@ -408,7 +413,7 @@ Deno.serve(async (req: Request) => {
       if (orderId) {
         // Both legacy Checkout-backed and Michaels-style direct PaymentIntent
         // failures remain retryable until the checkout itself is abandoned.
-        await service
+        const { error: intentError } = await service
           .from("orders")
           .update({
             payment_status: "pending",
@@ -416,8 +421,9 @@ Deno.serve(async (req: Request) => {
             fulfillment_status: "unfulfilled",
             stripe_payment_intent_id: intent.id,
           })
-          .eq("id", orderId)
+          .eq("id", orderId).eq("payment_mode", matchedMode)
           .eq("payment_status", "pending");
+        if (intentError) throw intentError;
       }
     }
 
@@ -436,13 +442,18 @@ Deno.serve(async (req: Request) => {
       const paymentIntentId = charge?.payment_intent;
       if (paymentIntentId) {
         const fullyRefunded = Number(charge.amount_refunded || 0) >= Number(charge.amount || 0);
-        await service
+        let refundUpdate = service
           .from("orders")
           .update({
             payment_status: fullyRefunded ? "refunded" : "partially_refunded",
             status: fullyRefunded ? "refunded" : "partially_refunded",
           })
-          .eq("stripe_payment_intent_id", paymentIntentId);
+          .eq("stripe_payment_intent_id", paymentIntentId)
+          .eq("payment_mode", matchedMode);
+        // Stripe can redeliver older cumulative refund snapshots out of order.
+        if (!fullyRefunded) refundUpdate = refundUpdate.neq("payment_status", "refunded");
+        const { error: refundError } = await refundUpdate;
+        if (refundError) throw refundError;
       }
     }
 

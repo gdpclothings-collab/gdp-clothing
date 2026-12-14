@@ -1,9 +1,7 @@
-// Isolated WELCOME10 webhook adapter. Not imported by the active webhook.
-// This must remain disabled until dedicated RPC, verified Stripe linkage,
-// identity proof, and reconciliation are deployed and tested.
+// WELCOME10 requires a verified payment and its signed timestamp.
 export async function redeemWelcomeOrder({
   service, orderId, order, signedStripeEventVerified = false,
-  paymentLinkVerified = false, integrationEnabled = false, signedPaidAt = null,
+  paymentLinkVerified = false, integrationEnabled = false, signedPaidAt = /** @type {string | null} */ (null),
 }) {
   if (String(order?.discount_code || "").trim().toUpperCase() !== "WELCOME10") {
     return { handled: false, reason: "ordinary_coupon" };
