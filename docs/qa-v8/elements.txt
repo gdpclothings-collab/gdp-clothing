@@ -1,0 +1,52 @@
+PASS browser-role denial, missing/mismatched/inactive link denial, legacy redemption and replay
+PASS both branch migrations coexist, quote receipt retry and conflict
+PASS inventory and claim schema
+PASS verified local GoTrue login
+browser bootstrap
+handler ms bootstrap 46 200
+browser checkoutConfig
+handler ms checkoutConfig 47 200
+browser checkoutConfig
+handler ms checkoutConfig 20 200
+browser validateCoupon
+handler ms validateCoupon 20 200
+browser checkoutConfig
+handler ms checkoutConfig 18 200
+browser trackCheckout
+handler ms trackCheckout 31 200
+PASS Stripe hosted test card fields filled
+browser createOrder
+handler ms createOrder 3592 200
+browser createIntent
+handler ms createIntent 596 200
+browser acceptCheckoutPolicies
+handler ms acceptCheckoutPolicies 12 200
+PASS authenticated gateway order and WELCOME10 tax breakdown
+checkout.session.expired HTTP 200
+PASS real expired Checkout Session, no release and both checkout policies recorded
+browser getOrder
+handler ms getOrder 34 200
+payment_intent.succeeded HTTP 200
+browser getOrder
+handler ms getOrder 16 200
+PASS same sandbox order ORDER CONFIRMED
+PASS checkout paid and secret cleared
+payment_intent.succeeded HTTP 200
+payment_intent.succeeded HTTP 200
+local stock { available: 0, committed: 0, allocations: 1, reservation: 'consumed' }
+PASS one WELCOME10 redemption, concurrent redelivery
+charge.refunded HTTP 200
+payment_intent.succeeded HTTP 200
+browser getOrder
+handler ms getOrder 27 200
+PASS same sandbox order PARTIAL REFUND
+charge.refunded HTTP 200
+browser getOrder
+handler ms getOrder 25 200
+PASS same sandbox order ORDER REFUNDED
+charge.refunded HTTP 200
+charge.refunded HTTP 200
+payment_intent.succeeded HTTP 200
+local stock { available: 0, committed: 0, allocations: 1, reservation: 'consumed' }
+PASS refunded customer and mismatched account email cannot reuse WELCOME10
+PASS genuine partial and full refunds, replay and stale events, inventory and redemption unchanged

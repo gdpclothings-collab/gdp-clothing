@@ -39,6 +39,7 @@ async function setup() {
       columns.join(",") +
       ", primary key(id)); alter table sales_leads enable row level security",
   );
+  if (process.argv[2] === "before-v7") return;
   await c.query(
     fs.readFileSync(
       "supabase/migrations/20261214000100_quote_receipts.sql",

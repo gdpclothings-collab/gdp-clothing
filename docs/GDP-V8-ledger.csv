@@ -1,0 +1,203 @@
+repo_file,match,production_version,production_name,disposition
+202609050001_initial_gdp_schema.sql,exact,20260905063726,initial_gdp_schema,Same SQL digest. Retain recorded version.
+202609050002_security_and_index_hardening.sql,normalized,20260905064101,security_and_index_hardening,Formatting or comments candidate only. Preserve history and do not replay.
+202609050003_guest_order_confirmation_token.sql,normalized,20260905064953,guest_order_confirmation_token,Formatting or comments candidate only. Preserve history and do not replay.
+202609050004_commerce_operations_layer.sql,name,20260905175256,commerce_operations_layer,Same name with SQL drift. Related hosted objects present. Review SQL before any baseline repair.
+202609050005_commerce_operations_hardening.sql,normalized,20260905175326,commerce_operations_hardening,Formatting or comments candidate only. Preserve history and do not replay.
+202609050006_inventory_transfer_workflow.sql,normalized,20260905175821,inventory_transfer_workflow,Formatting or comments candidate only. Preserve history and do not replay.
+202609050007_order_inventory_allocations.sql,normalized,20260905181018,order_inventory_allocations,Formatting or comments candidate only. Preserve history and do not replay.
+202609050008_return_policy_optimization.sql,normalized,20260905181321,return_policy_optimization,Formatting or comments candidate only. Preserve history and do not replay.
+202609050009_checkout_rules_configuration.sql,exact,20260905202552,checkout_rules_configuration,Same SQL digest. Retain recorded version.
+202609050010_rls_initplan_optimization.sql,exact,20260905202908,rls_initplan_optimization,Same SQL digest. Retain recorded version.
+202609050011_product_editor_commerce_fields.sql,normalized,20260905230809,product_editor_commerce_fields,Formatting or comments candidate only. Preserve history and do not replay.
+202609050012_landing_page_backend.sql,exact,20260906010047,landing_page_backend,Same SQL digest. Retain recorded version.
+202609050013_landing_page_cms_publish_workflow.sql,name,20260906014527,landing_page_cms_publish_workflow,Same name with SQL drift. Related hosted objects present. Review SQL before any baseline repair.
+202609060300_custom_studio_blank_catalog.sql,exact,20260906044922,custom_studio_blank_catalog,Same SQL digest. Retain recorded version.
+202609060430_reprice_gildan_adult_short_sleeve.sql,local,,,Catalog or settings history. No exact ledger equivalent established. Preserve current data and exclude from rollout.
+202609060520_custom_studio_preview_media_mapping.sql,exact,20260906054609,custom_studio_preview_media_mapping,Same SQL digest. Retain recorded version.
+202609060700_admin_settings_reorganization.sql,normalized,20260906134649,admin_settings_reorganization,Formatting or comments candidate only. Preserve history and do not replay.
+20260906201312_variant_cost_overrides.sql,normalized,20260906201312,variant_cost_overrides,Formatting or comments candidate only. Preserve history and do not replay.
+202609062345_back_print_production_guides.sql,local,,,Catalog or settings history. No exact ledger equivalent established. Preserve current data and exclude from rollout.
+20260907002134_front_print_production_guides.sql,normalized,20260907002134,front_print_production_guides,Formatting or comments candidate only. Preserve history and do not replay.
+202609070035_canonical_product_color_swatches.sql,local,,,Catalog or settings history. No exact ledger equivalent established. Preserve current data and exclude from rollout.
+20260907005030_custom_studio_mockup_normalization.sql,normalized,20260907005030,custom_studio_mockup_normalization,Formatting or comments candidate only. Preserve history and do not replay.
+20260907010306_contact_support_center.sql,normalized,20260907010306,contact_support_center,Formatting or comments candidate only. Preserve history and do not replay.
+20260907010521_order_management_refinement.sql,normalized,20260907010521,order_management_refinement,Formatting or comments candidate only. Preserve history and do not replay.
+202609070210_custom_studio_workflow_hardening.sql,exact,20260907015510,custom_studio_workflow_hardening,Same SQL digest. Retain recorded version.
+202609070300_dtf_gang_sheet_builder.sql,local,,,Mixed DTF schema and catalog. Exclude unrelated data changes. Storage parity unverified.
+20260907065105_security_compliance_center.sql,normalized,20260907065105,security_compliance_center,Formatting or comments candidate only. Preserve history and do not replay.
+20260907071030_security_privacy_governance_schema.sql,normalized,20260907071030,security_privacy_governance_schema,Formatting or comments candidate only. Preserve history and do not replay.
+202609070915_admin_mfa_grace_period.sql,exact,20260907151441,admin_mfa_grace_period,Same SQL digest. Retain recorded version.
+202609071545_admin_mfa_edge_hardening.sql,local,,,Client table access denied. Legacy MFA RPCs absent. Retain existing hardening.
+202609071553_admin_mfa_state_explicit_deny_policy.sql,local,,,Client table access denied. Legacy MFA RPCs absent. Retain existing hardening.
+20260907163117_enforce_order_workflow_state_machine.sql,exact,20260907163652,enforce_order_workflow_state_machine,Same SQL digest. Retain recorded version.
+20260907164000_preserve_draft_order_workflow.sql,exact,20260907163935,preserve_draft_order_workflow,Same SQL digest. Retain recorded version.
+20260907164500_harden_fulfillment_states.sql,exact,20260907164149,harden_fulfillment_states,Same SQL digest. Retain recorded version.
+202609071930_guest_custom_design_checkout.sql,exact,20260907205051,guest_custom_design_checkout,Same SQL digest. Retain recorded version.
+202609072055_guest_design_session_order_index.sql,exact,20260907205201,guest_design_session_order_index,Same SQL digest. Retain recorded version.
+202609072145_increase_dtf_gang_sheet_prices_75_percent.sql,exact,20260907232750,increase_dtf_gang_sheet_prices_75_percent,Same SQL digest. Retain recorded version.
+20260907230000_artwork_library_schema_recovery.sql,local,,,Hosted artwork_library has RLS. Related 20260907160528. Exclude recovery SQL.
+20260907234642_allow_service_guest_seasonal_designs.sql,local,,,Private seasonal validator present. Preserve hosted implementation.
+202609080100_dtf_film_export_settings.sql,normalized,20260908004344,dtf_film_export_settings,Formatting or comments candidate only. Preserve history and do not replay.
+202609080145_dtf_export_admin_bypass_audit.sql,exact,20260908032014,dtf_export_admin_bypass_audit,Same SQL digest. Retain recorded version.
+202609080520_production_ready_custom_designs.sql,normalized,20260908054548,production_ready_custom_designs,Formatting or comments candidate only. Preserve history and do not replay.
+20260909164808_background_removal_rate_limits.sql,exact,20260909164808,background_removal_rate_limits,Same SQL digest. Retain recorded version.
+202609091832_restore_private_schema_usage_for_rls_helpers.sql,normalized,20260909183824,restore_private_schema_usage_for_rls_helpers,Formatting or comments candidate only. Preserve history and do not replay.
+20260910015700_payment_test_mode.sql,local,,,Mode columns and RLS audit log present. Preserve Live Mode.
+20260910070000_ready_to_wear_selling_mode.sql,name,20260910071936,ready_to_wear_selling_mode,Same name with SQL drift. Related hosted objects present. Review SQL before any baseline repair.
+202609110101_add_maintenance_mode_settings.sql,normalized,20260911070545,add_maintenance_mode_settings,Formatting or comments candidate only. Preserve history and do not replay.
+202609111445_verified_customer_ai_credit_wallet.sql,normalized,20260911204048,verified_customer_ai_credit_wallet,Formatting or comments candidate only. Preserve history and do not replay.
+20260912002000_product_image_optimization_backup.sql,normalized,20260912004457,product_image_optimization_backup,Formatting or comments candidate only. Preserve history and do not replay.
+20260912064500_maintenance_access_password.sql,normalized,20260912064527,maintenance_access_password,Formatting or comments candidate only. Preserve history and do not replay.
+20260912214000_checkout_rate_limit_recovery.sql,local,,,Hosted objects present in 20260905232609. Exclude recovery DDL.
+20260912214500_harden_production_checkout_security.sql,normalized,20260912214958,harden_production_checkout_security,Formatting or comments candidate only. Preserve history and do not replay.
+20260912215000_refine_checkout_claim_state.sql,normalized,20260912215255,refine_checkout_claim_state,Formatting or comments candidate only. Preserve history and do not replay.
+202609130001_internal_table_access_hardening.sql,local,,,Related 20260913234859 and 20260913234913. Browser SELECT denied on three operational tables.
+20260913182934_layered_seasonal_design_validation.sql,normalized,20260913182934,layered_seasonal_design_validation,Formatting or comments candidate only. Preserve history and do not replay.
+20260917021000_recommended_apparel_print_guides_v2.sql,normalized,20260917020640,recommended_apparel_print_guides_v2,Formatting or comments candidate only. Preserve history and do not replay.
+20260918233419_optimize_duplicate_permissive_rls_policies.sql,normalized,20260918233419,optimize_duplicate_permissive_rls_policies,Formatting or comments candidate only. Preserve history and do not replay.
+20260924204500_safe_order_cleanup.sql,local,,,RPC absent from hosted catalog. No storefront usage found. Exclude from rollout.
+202609270001_shipping_delivery_admin.sql,normalized,20260927073149,shipping_delivery_admin,Formatting or comments candidate only. Preserve history and do not replay.
+202609280001_admin_apparel_pricing.sql,normalized,20260928190416,add_admin_apparel_pricing,Formatting or comments candidate only. Preserve history and do not replay.
+202609300020_add_gildan_adult_crewneck_sweatshirt.sql,local,,,Catalog or settings history. No exact ledger equivalent established. Preserve current data and exclude from rollout.
+202609300101_fix_crewneck_card_image_source.sql,local,,,Catalog or settings history. No exact ledger equivalent established. Preserve current data and exclude from rollout.
+202609300110_fix_crewneck_webp_safari.sql,local,,,Catalog or settings history. No exact ledger equivalent established. Preserve current data and exclude from rollout.
+202609300650_set_crewneck_card_mockup.sql,local,,,Catalog or settings history. No exact ledger equivalent established. Preserve current data and exclude from rollout.
+202609300900_set_crewneck_color_mockups.sql,local,,,Catalog or settings history. No exact ledger equivalent established. Preserve current data and exclude from rollout.
+202609301030_set_crewneck_photo_mockups.sql,local,,,Catalog or settings history. No exact ledger equivalent established. Preserve current data and exclude from rollout.
+202609301215_fix_gildan_crewneck_seasonal_print_guide.sql,normalized,20260930181645,fix_gildan_crewneck_seasonal_print_guide,Formatting or comments candidate only. Preserve history and do not replay.
+202609301405_fix_crewneck_preview_consistency.sql,normalized,20260930201445,fix_crewneck_preview_consistency,Formatting or comments candidate only. Preserve history and do not replay.
+202610010610_restore_crewneck_photo_color_mockups.sql,local,,,Catalog or settings history. No exact ledger equivalent established. Preserve current data and exclude from rollout.
+202610010800_fix_crewneck_custom_selling_mode.sql,local,,,Catalog or settings history. No exact ledger equivalent established. Preserve current data and exclude from rollout.
+202610011900_configure_weight_shipping_defaults.sql,local,,,Catalog or settings history. No exact ledger equivalent established. Preserve current data and exclude from rollout.
+202610011940_garment_sourcing_michaels_fallback.sql,normalized,20261001194157,garment_sourcing_michaels_fallback,Formatting or comments candidate only. Preserve history and do not replay.
+202610011945_expand_michaels_catalog_variants.sql,normalized,20261001194212,expand_michaels_catalog_variants,Formatting or comments candidate only. Preserve history and do not replay.
+202610012033_tshirtideal_primary_wholesale_costs.sql,local,,,Catalog or settings history. No exact ledger equivalent established. Preserve current data and exclude from rollout.
+202610012100_align_youth_primary_brand.sql,normalized,20261001204427,align_youth_primary_brand_20261001,Formatting or comments candidate only. Preserve history and do not replay.
+202610012110_primary_supported_sizes.sql,normalized,20261001205944,primary_supported_sizes,Formatting or comments candidate only. Preserve history and do not replay.
+20261001220358_enforce_checkout_gateway_claim_on_order_insert.sql,normalized,20261001220358,enforce_checkout_gateway_claim_on_order_insert,Formatting or comments candidate only. Preserve history and do not replay.
+20261001220854_harden_canada_post_rate_api.sql,normalized,20261001220854,harden_canada_post_rate_api,Formatting or comments candidate only. Preserve history and do not replay.
+20261001221131_explicit_deny_canada_post_rate_cache_clients.sql,normalized,20261001221131,explicit_deny_canada_post_rate_cache_clients,Formatting or comments candidate only. Preserve history and do not replay.
+202610012235_apparel_sourcing_private_store.sql,normalized,20261001224442,apparel_sourcing_private_store,Formatting or comments candidate only. Preserve history and do not replay.
+202610012236_harden_apparel_sourcing_public_boundary.sql,normalized,20261001224927,harden_apparel_sourcing_public_boundary,Formatting or comments candidate only. Preserve history and do not replay.
+202610012237_harden_apparel_sourcing_rpc_permissions.sql,normalized,20261001224705,harden_apparel_sourcing_rpc_permissions,Formatting or comments candidate only. Preserve history and do not replay.
+202610012325_private_dtf_admin_settings.sql,normalized,20261001232307,private_dtf_admin_settings,Formatting or comments candidate only. Preserve history and do not replay.
+202610012326_harden_public_dtf_admin_boundary.sql,normalized,20261001232709,harden_public_dtf_admin_boundary,Formatting or comments candidate only. Preserve history and do not replay.
+202610012340_admin_store_settings_read_boundary.sql,normalized,20261001233947,admin_store_settings_read_boundary,Formatting or comments candidate only. Preserve history and do not replay.
+202610012341_restrict_store_settings_operational_columns.sql,normalized,20261001234308,restrict_store_settings_operational_columns,Formatting or comments candidate only. Preserve history and do not replay.
+20261001235500_restrict_store_privacy_settings_read.sql,normalized,20261002000807,restrict_store_privacy_settings_read,Formatting or comments candidate only. Preserve history and do not replay.
+202610020130_hug_ready_to_wear_catalog.sql,normalized,20261002015626,hug_ready_to_wear_catalog,Formatting or comments candidate only. Preserve history and do not replay.
+202610021005_sync_primary_supplier_metadata_products.sql,normalized,20261001205347,sync_primary_supplier_metadata_into_garment_products,Formatting or comments candidate only. Preserve history and do not replay.
+202610021010_restrict_low_stock_threshold_read.sql,normalized,20261002005435,restrict_low_stock_threshold_read,Formatting or comments candidate only. Preserve history and do not replay.
+202610021020_restrict_order_prefix_read.sql,normalized,20261002012443,restrict_order_prefix_read,Formatting or comments candidate only. Preserve history and do not replay.
+202610021030_restrict_timezone_read.sql,normalized,20261002045354,restrict_timezone_read,Formatting or comments candidate only. Preserve history and do not replay.
+202610021115_restrict_store_settings_write_grants.sql,normalized,20261002051150,restrict_store_settings_write_grants,Formatting or comments candidate only. Preserve history and do not replay.
+202610021130_revoke_public_client_ddl_grants.sql,normalized,20261002053601,revoke_public_client_ddl_grants,Formatting or comments candidate only. Preserve history and do not replay.
+202610021145_revoke_public_client_maintain_grants.sql,normalized,20261002053933,revoke_public_client_maintain_grants,Formatting or comments candidate only. Preserve history and do not replay.
+202610021210_revoke_public_function_execute.sql,normalized,20261002055403,revoke_public_function_execute,Formatting or comments candidate only. Preserve history and do not replay.
+202610022355_admin_step_up_aal2.sql,normalized,20261003000433,admin_step_up_aal2,Formatting or comments candidate only. Preserve history and do not replay.
+202610030001_test_paid_release_reservations.sql,normalized,20261003042218,test_paid_release_reservations,Formatting or comments candidate only. Preserve history and do not replay.
+20261003031000_restore_order_inventory_reservations.sql,local,,,Hosted objects present in 20260905232609. Exclude recovery DDL.
+202610030320_inventory_level_sync.sql,normalized,20261003031700,inventory_level_sync,Formatting or comments candidate only. Preserve history and do not replay.
+20261003045706_revoke_inventory_trigger_function_execute.sql,normalized,20261003045706,revoke_inventory_trigger_function_execute,Formatting or comments candidate only. Preserve history and do not replay.
+20261003051000_stripe_dispute_tracking.sql,local,,,Two matching ledger names 20261003051816 and 20261003051830. RLS table present.
+20261003064005_finance_sales_foundation.sql,normalized,20261003064005,finance_sales_foundation,Formatting or comments candidate only. Preserve history and do not replay.
+20261003064101_finance_snapshot_security_invoker.sql,normalized,20261003064101,finance_snapshot_security_invoker,Formatting or comments candidate only. Preserve history and do not replay.
+20261003064244_finance_expense_rls_perf.sql,normalized,20261003064244,finance_expense_rls_perf,Formatting or comments candidate only. Preserve history and do not replay.
+20261003071024_finance_cogs_snapshots.sql,normalized,20261003071024,finance_cogs_snapshots,Formatting or comments candidate only. Preserve history and do not replay.
+20261003073124_finance_stripe_fees_payouts.sql,exact,20261003073124,finance_stripe_fees_payouts,Same SQL digest. Retain recorded version.
+20261003075445_finance_reports.sql,normalized,20261003075445,finance_reports,Formatting or comments candidate only. Preserve history and do not replay.
+20261003082229_finance_tax_breakdown.sql,normalized,20261003082229,finance_tax_breakdown,Formatting or comments candidate only. Preserve history and do not replay.
+20261003141022_finance_tax_filing_controls.sql,normalized,20261003141022,finance_tax_filing_controls,Formatting or comments candidate only. Preserve history and do not replay.
+20261003141359_finance_tax_registration_preserve_account.sql,normalized,20261003141359,finance_tax_registration_preserve_account,Formatting or comments candidate only. Preserve history and do not replay.
+20261003142232_finance_tax_filing_fk_indexes.sql,normalized,20261003142232,finance_tax_filing_fk_indexes,Formatting or comments candidate only. Preserve history and do not replay.
+20261003145055_finance_manual_sales.sql,normalized,20261003145055,finance_manual_sales,Formatting or comments candidate only. Preserve history and do not replay.
+20261003145133_finance_manual_sales_restrict_mutations.sql,normalized,20261003145133,finance_manual_sales_restrict_mutations,Formatting or comments candidate only. Preserve history and do not replay.
+20261003153834_finance_cash_reconciliation.sql,normalized,20261003153834,finance_cash_reconciliation,Formatting or comments candidate only. Preserve history and do not replay.
+20261003160625_finance_expense_controls.sql,normalized,20261003160625,finance_expense_controls,Formatting or comments candidate only. Preserve history and do not replay.
+20261003160928_finance_expense_rpc_private_impl.sql,normalized,20261003160928,finance_expense_rpc_private_impl,Formatting or comments candidate only. Preserve history and do not replay.
+20261003162049_finance_receipt_storage.sql,normalized,20261003162049,finance_receipt_storage,Formatting or comments candidate only. Preserve history and do not replay.
+20261003164050_finance_bank_reconciliation.sql,normalized,20261003164050,finance_bank_reconciliation,Formatting or comments candidate only. Preserve history and do not replay.
+20261003172744_finance_bank_statement_csv_import.sql,normalized,20261003172744,finance_bank_statement_csv_import,Formatting or comments candidate only. Preserve history and do not replay.
+20261003192701_finance_bank_statement_period_close.sql,normalized,20261003192701,finance_bank_statement_period_close,Formatting or comments candidate only. Preserve history and do not replay.
+20261003193247_finance_bank_statement_reconciliation_fk_indexes.sql,normalized,20261003193247,finance_bank_statement_reconciliation_fk_indexes,Formatting or comments candidate only. Preserve history and do not replay.
+20261003194515_finance_liquidity_snapshot.sql,normalized,20261003194515,finance_liquidity_snapshot,Formatting or comments candidate only. Preserve history and do not replay.
+20261003202520_finance_vendor_bills_payables.sql,normalized,20261003202520,finance_vendor_bills_payables,Formatting or comments candidate only. Preserve history and do not replay.
+20261003204301_finance_suppliers_purchase_orders.sql,name,20261003204301,finance_suppliers_purchase_orders,Same name with SQL drift. Related hosted objects present. Review SQL before any baseline repair.
+20261003212713_finance_receiving_po_bill_match.sql,exact,20261003212713,finance_receiving_po_bill_match,Same SQL digest. Retain recorded version.
+20261003212755_finance_receiving_fk_indexes.sql,normalized,20261003212755,finance_receiving_fk_indexes,Formatting or comments candidate only. Preserve history and do not replay.
+20261003212851_finance_receiving_item_inventory_link.sql,normalized,20261003212851,finance_receiving_item_inventory_link,Formatting or comments candidate only. Preserve history and do not replay.
+20261004001422_finance_po_closeout_controls.sql,normalized,20261004001422,finance_po_closeout_controls,Formatting or comments candidate only. Preserve history and do not replay.
+20261004002208_finance_po_closeout_freeze_linked_records.sql,normalized,20261004002208,finance_po_closeout_freeze_linked_records,Formatting or comments candidate only. Preserve history and do not replay.
+20261004005737_finance_vendor_credits_purchase_returns_schema.sql,exact,20261004005737,finance_vendor_credits_purchase_returns_schema,Same SQL digest. Retain recorded version.
+20261004005806_finance_vendor_credit_payables_state.sql,exact,20261004005806,finance_vendor_credit_payables_state,Same SQL digest. Retain recorded version.
+20261004010053_finance_vendor_credit_actions.sql,exact,20261004010053,finance_vendor_credit_actions,Same SQL digest. Retain recorded version.
+20261004010241_finance_purchase_return_actions.sql,exact,20261004010241,finance_purchase_return_actions,Same SQL digest. Retain recorded version.
+20261004010417_finance_vendor_credit_payables_integration.sql,exact,20261004010417,finance_vendor_credit_payables_integration,Same SQL digest. Retain recorded version.
+20261004010543_finance_vendor_credits_read_model.sql,exact,20261004010543,finance_vendor_credits_read_model,Same SQL digest. Retain recorded version.
+20261004010732_finance_vendor_credit_po_closeout_integration.sql,exact,20261004010732,finance_vendor_credit_po_closeout_integration,Same SQL digest. Retain recorded version.
+20261004012203_finance_vendor_credits_explicit_deny_rls.sql,exact,20261004012203,finance_vendor_credits_explicit_deny_rls,Same SQL digest. Retain recorded version.
+20261004012235_finance_purchase_returns_fk_indexes.sql,exact,20261004012235,finance_purchase_returns_fk_indexes,Same SQL digest. Retain recorded version.
+20261004023305_finance_customer_receivables.sql,normalized,20261004023305,finance_customer_receivables,Formatting or comments candidate only. Preserve history and do not replay.
+20261004031309_finance_inventory_valuation.sql,exact,20261004031309,finance_inventory_valuation,Same SQL digest. Retain recorded version.
+20261004034236_finance_general_ledger.sql,exact,20261004034236,finance_general_ledger,Same SQL digest. Retain recorded version.
+20261004034521_finance_general_ledger_fk_indexes.sql,normalized,20261004034521,finance_general_ledger_fk_indexes,Formatting or comments candidate only. Preserve history and do not replay.
+20261004042634_finance_source_ledger_schema.sql,exact,20261004042634,finance_source_ledger_schema,Same SQL digest. Retain recorded version.
+20261004042826_finance_source_ledger_automation.sql,exact,20261004042826,finance_source_ledger_automation,Same SQL digest. Retain recorded version.
+20261004042837_finance_source_ledger_privileges.sql,exact,20261004042837,finance_source_ledger_privileges,Same SQL digest. Retain recorded version.
+20261004044528_finance_source_ledger_private_hardening.sql,normalized,20261004044528,finance_source_ledger_private_hardening,Formatting or comments candidate only. Preserve history and do not replay.
+20261004051703_finance_opening_balance_cutover.sql,normalized,20261004051703,finance_opening_balance_cutover,Formatting or comments candidate only. Preserve history and do not replay.
+20261004155657_pdp_review_integrity_hardening.sql,normalized,20261004155657,pdp_review_integrity_hardening,Formatting or comments candidate only. Preserve history and do not replay.
+20261004192350_finance_gl_financial_statements.sql,normalized,20261004192350,finance_gl_financial_statements,Formatting or comments candidate only. Preserve history and do not replay.
+20261004204917_finance_accounting_period_close.sql,exact,20261004204917,finance_accounting_period_close,Same SQL digest. Retain recorded version.
+20261004205718_finance_accounting_period_source_lock_hardening.sql,normalized,20261004205718,finance_accounting_period_source_lock_hardening,Formatting or comments candidate only. Preserve history and do not replay.
+20261004232135_finance_gl_cash_flow_statement.sql,normalized,20261004232135,finance_gl_cash_flow_statement,Formatting or comments candidate only. Preserve history and do not replay.
+20261005001819_finance_tax_collection_alignment_guard.sql,normalized,20261005001819,finance_tax_collection_alignment_guard,Formatting or comments candidate only. Preserve history and do not replay.
+20261006000834_messenger_agent_foundation.sql,exact,20261006000834,messenger_agent_foundation,Same SQL digest. Retain recorded version.
+202610080458_admin_mfa_profile_bootstrap.sql,exact,20261008050412,admin_mfa_profile_bootstrap,Same SQL digest. Retain recorded version.
+20261010021500_admin_invoice_ledger.sql,local,,,Related objects in consolidated 20261011161818. Current invoice columns and RPCs present. Exact historical equivalence unproved.
+20261010173000_invoice_draft_metadata.sql,local,,,Related objects in consolidated 20261011161818. Current invoice columns and RPCs present. Exact historical equivalence unproved.
+20261010181000_atomic_manual_drafts.sql,local,,,Related objects in consolidated 20261011161818. Current invoice columns and RPCs present. Exact historical equivalence unproved.
+20261010193000_invoice_document_draft_meta.sql,local,,,Related objects in consolidated 20261011161818. Current invoice columns and RPCs present. Exact historical equivalence unproved.
+20261010194000_snapshot_invoice_document_meta.sql,local,,,Related objects in consolidated 20261011161818. Current invoice columns and RPCs present. Exact historical equivalence unproved.
+20261010210000_atomic_complete_invoice_draft.sql,local,,,Related objects in consolidated 20261011161818. Current invoice columns and RPCs present. Exact historical equivalence unproved.
+20261011004000_invoice_layout_payment_due.sql,local,,,Related objects in consolidated 20261011161818. Current invoice columns and RPCs present. Exact historical equivalence unproved.
+20261011010000_reserve_draft_invoice_number.sql,local,,,Related objects in consolidated 20261011161818. Current invoice columns and RPCs present. Exact historical equivalence unproved.
+20261011021000_issue_admin_draft_direct.sql,local,,,Catalog or settings history. No exact ledger equivalent established. Preserve current data and exclude from rollout.
+20261011033000_invoice_issuance_strict_aal2.sql,local,,,Related objects in consolidated 20261011161818. Current invoice columns and RPCs present. Exact historical equivalence unproved.
+20261011043000_invoice_issued_terms_snapshot.sql,local,,,Related objects in consolidated 20261011161818. Current invoice columns and RPCs present. Exact historical equivalence unproved.
+20261011170000_invoice_sequence_least_privilege.sql,exact,20261011162951,gdp_invoice_sequence_least_privilege_20261011,Same SQL digest. Retain recorded version.
+20261013000000_welcome10_promotion.sql,exact,20261013061904,welcome10_promotion_20261013,Same SQL digest. Retain recorded version.
+20261017150149_seasonal_print_resize_200ppi_floor.sql,exact,20261017150149,seasonal_print_resize_200ppi_floor,Same SQL digest. Retain recorded version.
+20261018024500_admin_data_cleanup.sql,exact,20261018025737,admin_data_cleanup,Same SQL digest. Retain recorded version.
+20261018032000_admin_cleanup_fast_storage_listing.sql,exact,20261018030606,admin_cleanup_fast_storage_listing,Same SQL digest. Retain recorded version.
+20261018035500_admin_cleanup_jwt_claim_role_compat.sql,exact,20261018031440,admin_cleanup_jwt_claim_role_compat,Same SQL digest. Retain recorded version.
+20261020002643_harden_nine_rpc_definer_facades_20261019.sql,exact,20261020002643,harden_nine_rpc_definer_facades_20261019,Same SQL digest. Retain recorded version.
+20261021150112_customer_my_designs_editor_draft.sql,normalized,20261021150112,customer_my_designs_editor_draft,Formatting or comments candidate only. Preserve history and do not replay.
+20261026034340_enforce_paid_live_production_entry.sql,exact,20261026034340,enforce_paid_live_production_entry,Same SQL digest. Retain recorded version.
+20261031023001_gdp_paymentmode_securefix_v1.sql,exact,20261031043241,gdp_paymentmode_securefix_v1,Same SQL digest. Retain recorded version.
+20261101000100_guest_custom_upload_ownership_grants.sql,exact,20261102012412,guest_custom_upload_ownership_grants,Same SQL digest. Retain recorded version.
+20261122000000_quick_design_removebg_free_preview_quota.sql,alias,20261122134526,quick_design_removebg_free_preview_quota_20261122,Dated name. Preview quota RPC present. Keep hosted quota.
+20261214000100_quote_receipts.sql,branch,,,New branch SQL. Tested in isolation. Hold until release approved.
+20261214000200_welcome_direct_intent.sql,branch,,,New branch SQL. Tested in isolation. Hold until release approved.
+,remote,20260905232609,checkout_inventory_coupon_abuse_hardening,Hosted reservation and rate limit bundle. Function definitions used in isolated test.
+,remote,20260905233022,checkout_reservation_location_index,Hosted history. Preserve during selective release. Do not undo or renumber.
+,remote,20260907160528,create_private_staff_artwork_library,Hosted history. Preserve during selective release. Do not undo or renumber.
+,remote,20260907173649,seasonal_artwork_studio,Hosted history. Preserve during selective release. Do not undo or renumber.
+,remote,20260907180106,seasonal_required_personalization,Hosted history. Preserve during selective release. Do not undo or renumber.
+,remote,20260907181013,seasonal_frame_production_placement,Hosted history. Preserve during selective release. Do not undo or renumber.
+,remote,20260907183750,seasonal_digital_review_before_customer_proof,Hosted history. Preserve during selective release. Do not undo or renumber.
+,remote,20260913234859,harden_internal_operational_tables,Hosted history. Preserve during selective release. Do not undo or renumber.
+,remote,20260913234913,explicit_deny_policies_internal_tables,Hosted history. Preserve during selective release. Do not undo or renumber.
+,remote,20260927073159,shipping_delivery_admin_policies,Hosted history. Preserve during selective release. Do not undo or renumber.
+,remote,20260928112334,allow_pending_guest_design_reservation,Hosted history. Preserve during selective release. Do not undo or renumber.
+,remote,20260930162124,temporary_enable_http_for_crewneck_asset_import,Historical temporary extension changes. Never replay.
+,remote,20260930163156,disable_temporary_http_after_crewneck_asset_import,Historical temporary extension changes. Never replay.
+,remote,20261003021322,secure_stripe_webhook_signing_secrets,Hosted history. Preserve during selective release. Do not undo or renumber.
+,remote,20261003021607,stripe_webhook_bootstrap_control,Hosted history. Preserve during selective release. Do not undo or renumber.
+,remote,20261003051816,stripe_dispute_tracking,Two ledger versions share whitespace-normalized SQL. Keep both. See 20261003051000.
+,remote,20261003051830,stripe_dispute_tracking,Two ledger versions share whitespace-normalized SQL. Keep both. See 20261003051000.
+,remote,20261009220707,restrict_public_store_contact_phone_address_reads,Hosted history. Preserve during selective release. Do not undo or renumber.
+,remote,20261011161818,gdp_invoice_pr481_atomic_aal2_20261011,Consolidated invoice work. Corresponding functions present. Preserve ledger.
+,remote,20261018033442,google_auth_policy_acceptance_check,Hosted history. Preserve during selective release. Do not undo or renumber.
+,remote,20261211132804,g_ai_gdp_readonly_order_counts_v1,Hosted history. Preserve during selective release. Do not undo or renumber.

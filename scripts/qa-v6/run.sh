@@ -19,7 +19,22 @@ db="postgres://postgres:$QA_PASSWORD@127.0.0.1:54877/postgres?sslmode=disable"
 node scripts/qa-v5/flow.cjs setup
 node scripts/qa-v6/setup.cjs
 if [[ ${GDP_BROWSER_QA:-} == 1 ]]; then
+  if [[ ${GDP_PARITY_QA:-} == 1 ]];then
+    export QA_FUNCTION_DIR="$tmp/parity"
+    bash scripts/qa-v8/parity.sh "$QA_FUNCTION_DIR"
+  fi
   node scripts/qa-v7/schema.cjs
+  if [[ ${GDP_GATEWAY_QA:-} == 1 ]];then
+    node scripts/qa-v8/setup.cjs
+export GOTRUE_DB_DATABASE_URL="$db&search_path=auth" GOTRUE_DB_DRIVER=postgres GOTRUE_DB_NAMESPACE=auth
+export GOTRUE_API_HOST=127.0.0.1 GOTRUE_API_PORT=59990 GOTRUE_SITE_URL=http://127.0.0.1:5173 API_EXTERNAL_URL=http://127.0.0.1:59990
+export GOTRUE_JWT_SECRET="$PGRST_JWT_SECRET" GOTRUE_JWT_AUD=authenticated GOTRUE_JWT_DEFAULT_GROUP_NAME=authenticated GOTRUE_MAILER_AUTOCONFIRM=true
+export GOTRUE_MFA_TOTP_ENROLL_ENABLED=true GOTRUE_MFA_TOTP_VERIFY_ENABLED=true GOTRUE_DB_MIGRATIONS_PATH="$QA_TOOLS/usr/local/etc/auth/migrations"
+node -e 'const c=new(require("pg").Client)({host:"127.0.0.1",port:54877,database:"postgres",user:"postgres",password:process.env.QA_PASSWORD}); c.connect().then(()=>c.query("create extension pgcrypto;")).then(()=>c.end())'
+"$QA_TOOLS/usr/local/bin/auth" >"$tmp/auth" 2>&1 & pids+=($!)
+for i in {1..50};do curl --noproxy '*' -sf http://127.0.0.1:59990/health && break; sleep .1; done
+if ! kill -0 "${pids[0]}" 2>/dev/null;then tail -4 "$tmp/auth" |sed "s/$QA_PASSWORD/REDACTED/g"; exit 1;fi
+  fi
   export GDP_CHECKOUT_TAX_POLICY=sk_pst_only_small_supplier GDP_GST_SMALL_SUPPLIER_REVIEWED_ON=$(date -u +%F) GDP_GST_SMALL_SUPPLIER_EXPIRES_ON=$(date -u -d "+7 days" +%F)
   export SUPABASE_ANON_KEY=$(node scripts/qa-v4/key.cjs anon)
   node_modules/.bin/vite preview --host 127.0.0.1 --port 5173 --strictPort >"$tmp/vite" 2>&1 & pids+=($!)

@@ -8,12 +8,20 @@ const db = new (require("pg").Client)({
   password: process.env.QA_PASSWORD,
   database: "postgres",
 });
+const gateway = process.env.GDP_GATEWAY_QA === "1";
 const proxy = http.createServer((req, res) => {
   const p = http.request(
     {
       host: "127.0.0.1",
-      port: 59991,
-      path: req.url.replace(/^\/rest\/v1/, ""),
+      port: req.url.startsWith("/auth/v1/")
+        ? 59990
+        : req.url === "/functions/v1/checkout"
+          ? 59993
+          : 59991,
+      path:
+        req.url === "/functions/v1/checkout"
+          ? "/"
+          : req.url.replace(/^\/(auth|rest)\/v1/, ""),
       method: req.method,
       headers: req.headers,
     },
@@ -81,7 +89,13 @@ let legacyId;
 const transport = http.createServer(async (req, res) => {
   try {
     if (
-      (!/^\/v1\/payment_intents(\/pi_[a-zA-Z0-9]+)?$/.test(req.url) &&
+      (!(
+        gateway &&
+        req.method === "POST" &&
+        req.url === "/v1/checkout/sessions" &&
+        !legacyId
+      ) &&
+        !/^\/v1\/payment_intents(\/pi_[a-zA-Z0-9]+)?$/.test(req.url) &&
         !(
           legacyId &&
           req.method === "POST" &&
@@ -111,9 +125,17 @@ const transport = http.createServer(async (req, res) => {
       redirect: "error",
       signal: AbortSignal.timeout(9000),
     });
+    const responseText = await r.text();
+    if (req.url === "/v1/checkout/sessions") {
+      const data = JSON.parse(responseText);
+      if (r.ok) {
+        assert(data.livemode === false && data.id.startsWith("cs_test_"));
+        legacyId = data.id;
+      } else console.log("Checkout error", data.error?.code, data.error?.param);
+    }
     res
       .writeHead(r.status, { "Content-Type": "application/json" })
-      .end(await r.text());
+      .end(responseText);
   } catch {
     res.writeHead(502).end();
   }
@@ -201,11 +223,20 @@ async function setup() {
   for (const [name, port] of [
     ["stripe-webhook", 59995],
     ["payment-session", 59996],
+    ...(gateway ? [["checkout-gateway", 59994]] : []),
     ...(ui ? [["checkout", 59993]] : []),
   ]) {
-    fs.cpSync("supabase/functions/" + name, tmp + "/" + name, {
-      recursive: true,
-    });
+    fs.cpSync(
+      (process.env.GDP_PARITY_QA === "1"
+        ? process.env.QA_FUNCTION_DIR
+        : "supabase/functions") +
+        "/" +
+        name,
+      tmp + "/" + name,
+      {
+        recursive: true,
+      },
+    );
     const f = tmp + "/" + name + "/index.ts";
     const source = fs
       .readFileSync(f, "utf8")
@@ -276,61 +307,83 @@ async function session(body) {
 }
 async function run() {
   await setup();
-  const id = crypto.randomUUID(),
-    confirmationToken = crypto.randomUUID(),
-    checkoutSessionToken = crypto.randomUUID(),
-    orderNumber = "QA-" + id.slice(0, 8);
-  const args = {
-    action: "createIntent",
-    orderNumber,
-    confirmationToken,
-    checkoutSessionToken,
-  };
-  await sql(
-    "insert into orders(id,confirmation_token,order_number,payment_mode,payment_status,status,discount_code,discount,subtotal,total,customer_email) values ($1,$2,$3,'test','pending','pending_payment','WELCOME10',3.50,35,33.39,'qa@example.invalid')",
-    [id, confirmationToken, orderNumber],
-  );
-  await sql(
-    "insert into checkout_sessions(converted_order_id,session_token,status) values($1,$2,'processing')",
-    [id, checkoutSessionToken],
-  );
-  await sql(
-    "select reserve_welcome10_coupon($1,id,now()+interval '1 hour','qa@example.invalid') from discounts",
-    [id],
-  );
-  assert((await session({ action: "bootstrap" }))?.paymentMode === "test");
-  if (ui) {
-    const legacy = await command([
-      "post",
-      "/v1/checkout/sessions",
-      ...[
-        "mode=payment",
-        "success_url=https://example.invalid/qa",
-        "line_items[0][quantity]=1",
-        "line_items[0][price_data][currency]=cad",
-        "line_items[0][price_data][unit_amount]=3339",
-        "line_items[0][price_data][product_data][name]=GDP QA",
-        "metadata[order_id]=" + id,
-        "metadata[order_number]=" + orderNumber,
-        "metadata[payment_mode]=test",
-      ].flatMap((v) => ["-d", v]),
-    ]);
+  let id, args, intent;
+  if (gateway) {
+    assert(ui);
+    args = {};
+    intent = await ui.start({ args, db });
+    const row = await sql(
+      "select id,user_id,discount,subtotal,pst_tax,gst_hst_tax,total from orders where order_number=$1",
+      [args.orderNumber],
+    );
     assert(
-      legacy.livemode === false &&
-        legacy.status === "open" &&
-        legacy.id.startsWith("cs_test_"),
+      row &&
+        row.user_id === ui.userId &&
+        +row.discount === 3.5 &&
+        +row.subtotal === 35 &&
+        +row.total === 33.39 &&
+        +row.gst_hst_tax === 0 &&
+        +row.pst_tax === 1.89,
     );
-    legacyId = legacy.id;
-    await sql("update orders set stripe_checkout_session_id=$1 where id=$2", [
-      legacyId,
-      id,
-    ]);
+    id = row.id;
+    console.log("PASS authenticated gateway order and WELCOME10 tax breakdown");
+  } else {
+    id = crypto.randomUUID();
+    const confirmationToken = crypto.randomUUID(),
+      checkoutSessionToken = crypto.randomUUID(),
+      orderNumber = "QA-" + id.slice(0, 8);
+    args = {
+      action: "createIntent",
+      orderNumber,
+      confirmationToken,
+      checkoutSessionToken,
+    };
     await sql(
-      "update checkout_sessions set stripe_checkout_session_id=$1 where converted_order_id=$2",
-      [legacyId, id],
+      "insert into orders(id,confirmation_token,order_number,payment_mode,payment_status,status,discount_code,discount,subtotal,total,customer_email) values ($1,$2,$3,'test','pending','pending_payment','WELCOME10',3.50,35,33.39,'qa@example.invalid')",
+      [id, confirmationToken, orderNumber],
     );
+    await sql(
+      "insert into checkout_sessions(converted_order_id,session_token,status) values($1,$2,'processing')",
+      [id, checkoutSessionToken],
+    );
+    await sql(
+      "select reserve_welcome10_coupon($1,id,now()+interval '1 hour','qa@example.invalid') from discounts",
+      [id],
+    );
+    assert((await session({ action: "bootstrap" }))?.paymentMode === "test");
+    if (ui) {
+      const legacy = await command([
+        "post",
+        "/v1/checkout/sessions",
+        ...[
+          "mode=payment",
+          "success_url=https://example.invalid/qa",
+          "line_items[0][quantity]=1",
+          "line_items[0][price_data][currency]=cad",
+          "line_items[0][price_data][unit_amount]=3339",
+          "line_items[0][price_data][product_data][name]=GDP QA",
+          "metadata[order_id]=" + id,
+          "metadata[order_number]=" + orderNumber,
+          "metadata[payment_mode]=test",
+        ].flatMap((v) => ["-d", v]),
+      ]);
+      assert(
+        legacy.livemode === false &&
+          legacy.status === "open" &&
+          legacy.id.startsWith("cs_test_"),
+      );
+      legacyId = legacy.id;
+      await sql("update orders set stripe_checkout_session_id=$1 where id=$2", [
+        legacyId,
+        id,
+      ]);
+      await sql(
+        "update checkout_sessions set stripe_checkout_session_id=$1 where converted_order_id=$2",
+        [legacyId, id],
+      );
+    }
+    intent = ui ? await ui.start({ args, db, id }) : await session(args);
   }
-  const intent = ui ? await ui.start({ args, db, id }) : await session(args);
   console.log("payment-session intent", !!intent);
   assert(intent?.paymentMode === "test" && intent.amount === 3339);
   const pi = intent.paymentIntentId;
@@ -421,15 +474,24 @@ async function run() {
       (await sql("select count(*)::int as n from welcome10_reconciliation")).n,
       0,
     );
-    assert.equal(
-      (await sql("select count(*)::int as n from inventory_probe")).n,
-      0,
-    );
+    if (!gateway)
+      assert.equal(
+        (await sql("select count(*)::int as n from inventory_probe")).n,
+        0,
+      );
+    if (gateway) {
+      const stock = await sql(
+        "select available,committed,(select count(*)::int from order_inventory_allocations) allocations,(select status from order_inventory_reservations) reservation from inventory_levels",
+      );
+      console.log("local stock", stock);
+      assert.equal(stock.available, 0);
+      assert.equal(stock.committed, 0);
+      assert.equal(stock.allocations, 1);
+      assert.equal(stock.reservation, "consumed");
+    }
   }
   await verifyCoupon();
-  console.log(
-    "PASS one WELCOME10 redemption, no inventory RPC, concurrent redelivery",
-  );
+  console.log("PASS one WELCOME10 redemption, concurrent redelivery");
   const refund = async (amount, cumulative) => {
     const r = await command([
       "refunds",
@@ -457,6 +519,7 @@ async function run() {
     assert.equal((await state()).payment_status, "refunded");
   }
   await verifyCoupon();
+  if (gateway) await require("../qa-v8/login.cjs").verifyHistory();
   console.log(
     "PASS genuine partial and full refunds, replay and stale events, inventory and redemption unchanged",
   );

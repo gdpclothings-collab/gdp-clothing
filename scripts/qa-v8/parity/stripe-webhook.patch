@@ -1,0 +1,136 @@
+--- stripe-webhook/disputes.ts
++++ stripe-webhook/disputes.ts
+@@ -3,3 +3 @@
+-  if (value && typeof value === "object" && typeof (value as any).id === "string") {
+-    return (value as any).id;
+-  }
++  if (value && typeof value === "object" && typeof (value as any).id === "string") return (value as any).id;
+@@ -15,5 +13 @@
+-export async function handleStripeDispute(
+-  service: any,
+-  event: any,
+-  matchedMode: "live" | "test",
+-) {
++export async function handleStripeDispute(service: any, event: any, matchedMode: "live" | "test") {
+@@ -24 +17,0 @@
+-
+@@ -26,5 +19 @@
+-    console.error("stripe dispute missing required identifiers", {
+-      event_id: event?.id || null,
+-      dispute_id: disputeId,
+-      payment_intent_id: paymentIntentId,
+-    });
++    console.error("stripe dispute missing required identifiers", { event_id: event?.id || null, dispute_id: disputeId, payment_intent_id: paymentIntentId });
+@@ -33,6 +22 @@
+-
+-  const { data: order, error: orderError } = await service
+-    .from("orders")
+-    .select("id,payment_mode")
+-    .eq("stripe_payment_intent_id", paymentIntentId)
+-    .maybeSingle();
++  const { data: order, error: orderError } = await service.from("orders").select("id,payment_mode").eq("stripe_payment_intent_id", paymentIntentId).maybeSingle();
+@@ -40 +23,0 @@
+-
+@@ -42,6 +25 @@
+-    console.error("stripe dispute has no matching GDP order", {
+-      event_id: event?.id || null,
+-      dispute_id: disputeId,
+-      payment_intent_id: paymentIntentId,
+-      mode: matchedMode,
+-    });
++    console.error("stripe dispute has no matching GDP order", { event_id: event?.id || null, dispute_id: disputeId, payment_intent_id: paymentIntentId, mode: matchedMode });
+@@ -50,5 +28 @@
+-
+-  if (order.payment_mode !== matchedMode) {
+-    throw new Error("Dispute payment environment mismatch.");
+-  }
+-
++  if (order.payment_mode !== matchedMode) throw new Error("Dispute payment environment mismatch.");
+@@ -57,6 +31 @@
+-
+-  const { data: existing, error: existingError } = await service
+-    .from("payment_disputes")
+-    .select("last_event_id,last_event_created")
+-    .eq("stripe_dispute_id", disputeId)
+-    .maybeSingle();
++  const { data: existing, error: existingError } = await service.from("payment_disputes").select("last_event_id,last_event_created").eq("stripe_dispute_id", disputeId).maybeSingle();
+@@ -64,12 +33,3 @@
+-
+-  if (existing?.last_event_id === event?.id) {
+-    return { recorded: false, reason: "duplicate_event" };
+-  }
+-
+-  const existingEventMs = existing?.last_event_created
+-    ? Date.parse(existing.last_event_created)
+-    : Number.NEGATIVE_INFINITY;
+-  if (Number.isFinite(existingEventMs) && existingEventMs > incomingEventMs) {
+-    return { recorded: false, reason: "stale_event" };
+-  }
+-
++  if (existing?.last_event_id === event?.id) return { recorded: false, reason: "duplicate_event" };
++  const existingEventMs = existing?.last_event_created ? Date.parse(existing.last_event_created) : Number.NEGATIVE_INFINITY;
++  if (Number.isFinite(existingEventMs) && existingEventMs > incomingEventMs) return { recorded: false, reason: "stale_event" };
+@@ -80,27 +40,9 @@
+-  const amount = Number.isFinite(Number(dispute?.amount))
+-    ? Math.max(0, Math.trunc(Number(dispute.amount)))
+-    : 0;
+-  const submissionCount = Number.isFinite(Number(evidence?.submission_count))
+-    ? Math.max(0, Math.trunc(Number(evidence.submission_count)))
+-    : null;
+-
+-  const { error: disputeError } = await service
+-    .from("payment_disputes")
+-    .upsert({
+-      stripe_dispute_id: disputeId,
+-      order_id: order.id,
+-      payment_mode: matchedMode,
+-      stripe_payment_intent_id: paymentIntentId,
+-      stripe_charge_id: chargeId,
+-      status,
+-      reason,
+-      amount,
+-      currency,
+-      evidence_due_by: stripeTimestamp(evidence?.due_by),
+-      evidence_past_due: typeof evidence?.past_due === "boolean" ? evidence.past_due : null,
+-      evidence_submission_count: submissionCount,
+-      last_event_id: String(event?.id || "unknown"),
+-      last_event_type: String(event?.type || "unknown"),
+-      last_event_created: incomingEventCreated,
+-      updated_at: new Date().toISOString(),
+-    }, { onConflict: "stripe_dispute_id" });
++  const amount = Number.isFinite(Number(dispute?.amount)) ? Math.max(0, Math.trunc(Number(dispute.amount))) : 0;
++  const submissionCount = Number.isFinite(Number(evidence?.submission_count)) ? Math.max(0, Math.trunc(Number(evidence.submission_count))) : null;
++  const { error: disputeError } = await service.from("payment_disputes").upsert({
++    stripe_dispute_id: disputeId, order_id: order.id, payment_mode: matchedMode,
++    stripe_payment_intent_id: paymentIntentId, stripe_charge_id: chargeId, status, reason, amount, currency,
++    evidence_due_by: stripeTimestamp(evidence?.due_by), evidence_past_due: typeof evidence?.past_due === "boolean" ? evidence.past_due : null,
++    evidence_submission_count: submissionCount, last_event_id: String(event?.id || "unknown"), last_event_type: String(event?.type || "unknown"),
++    last_event_created: incomingEventCreated, updated_at: new Date().toISOString(),
++  }, { onConflict: "stripe_dispute_id" });
+@@ -108,4 +49,0 @@
+-
+-  // Never auto-refund, auto-submit evidence, or rewrite order/payment states here.
+-  // A dispute needs human review. Only standard priority is raised so an
+-  // existing rush order is never downgraded by the dispute handler.
+@@ -113,5 +51 @@
+-    const { error: priorityError } = await service
+-      .from("orders")
+-      .update({ priority: "due_soon" })
+-      .eq("id", order.id)
+-      .eq("priority", "standard");
++    const { error: priorityError } = await service.from("orders").update({ priority: "due_soon" }).eq("id", order.id).eq("priority", "standard");
+@@ -120,11 +54 @@
+-
+-  console.log("stripe dispute recorded", {
+-    event_id: event?.id || null,
+-    event_type: event?.type || null,
+-    dispute_id: disputeId,
+-    order_id: order.id,
+-    status,
+-    reason,
+-    mode: matchedMode,
+-  });
+-
++  console.log("stripe dispute recorded", { event_id: event?.id || null, event_type: event?.type || null, dispute_id: disputeId, order_id: order.id, status, reason, mode: matchedMode });
+@@ -132,0 +57 @@
++

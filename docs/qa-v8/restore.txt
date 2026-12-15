@@ -1,0 +1,5 @@
+PASS inventory and claim schema
+PASS quote then direct migration in release order
+PASS checkout claim required
+PASS two orders contending for one unit, one reservation and safe release
+PASS cold restore, original redemption body, schema, campaign and stock

@@ -1,0 +1,16 @@
+--- checkout-gateway/index.ts
++++ checkout-gateway/index.ts
+@@ -25 +25 @@
+-    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-gdp-welcome-guest-authorization",
++    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+@@ -414,8 +413,0 @@
+-  // Forward a short-lived guest email proof ONLY for the designated welcome
+-  // coupon. The checkout Edge Function verifies it with Supabase Auth.
+-  if (String(body?.discountCode || "").trim().toUpperCase() === "WELCOME10") {
+-    const guestProof = req.headers.get("x-gdp-welcome-guest-authorization");
+-    if (guestProof && guestProof.length <= 8192) {
+-      forwardHeaders["x-gdp-welcome-guest-authorization"] = guestProof;
+-    }
+-  }
+@@ -539,0 +532 @@
++

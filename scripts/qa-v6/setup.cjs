@@ -47,6 +47,7 @@ async function setup() {
       "utf8",
     ),
   );
+  if (process.argv[2] === "before-v7") return;
   await db.query(
     fs.readFileSync(
       "supabase/migrations/20261214000200_welcome_direct_intent.sql",

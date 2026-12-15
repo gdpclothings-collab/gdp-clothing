@@ -1,0 +1,70 @@
+--- checkout/index.ts
++++ checkout/index.ts
+@@ -8,2 +7,0 @@
+-import { WELCOME_GUEST_HEADER, verifyGuestWelcomeIdentity } from "./welcome-guest-verification.mjs";
+-import { welcomeGuestOtpReleaseEnabled } from "./welcome-guest-release.mjs";
+@@ -12 +10 @@
+-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-gdp-welcome-guest-authorization",
++  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+@@ -345 +343 @@
+-  return Boolean(user?.id && user.is_anonymous !== true && user.email_confirmed_at &&
++  return Boolean(user?.id && user.email_confirmed_at &&
+@@ -349,21 +346,0 @@
+-function welcomeGuestOtpReleased() {
+-  return welcomeGuestOtpReleaseEnabled(Deno.env.get("GDP_WELCOME10_GUEST_OTP_ENABLED"));
+-}
+-
+-async function welcomeVerifiedIdentity(req: Request, url: string, anonKey: string, customerEmail: string, account: any) {
+-  if (account) {
+-    return verifiedWelcomeAccount(account, customerEmail)
+-      ? { email: String(account.email).trim().toLowerCase(), userId: account.id }
+-      : null;
+-  }
+-  // A live discount does not automatically authorize the untested guest-OTP path.
+-  // Existing verified accounts above remain eligible when this flag is OFF.
+-  if (!welcomeGuestOtpReleased()) return null;
+-  const token = req.headers.get(WELCOME_GUEST_HEADER);
+-  if (!token) return null;
+-  const authClient = createClient(url, anonKey, {
+-    auth: { persistSession: false, autoRefreshToken: false },
+-  });
+-  return verifyGuestWelcomeIdentity(token, customerEmail, (proof: string) => authClient.auth.getUser(proof));
+-}
+-
+@@ -1136,4 +1113 @@
+-      return respond(req, {
+-        enabled: Boolean(campaign),
+-        guestOtpEnabled: Boolean(campaign) && welcomeGuestOtpReleased(),
+-      });
++      return respond(req, { enabled: Boolean(campaign) });
+@@ -1150,3 +1124,2 @@
+-        const identity = await welcomeVerifiedIdentity(req, supabaseUrl, anonKey, String(body?.email || ""), account);
+-        if (!identity) {
+-          return respond(req, { active: false, reason: "verified_email_required" });
++        if (!verifiedWelcomeAccount(account, String(body?.email || ""))) {
++          return respond(req, { active: false, reason: "verified_account_required" });
+@@ -1157 +1130 @@
+-            .eq("customer_email", identity.email),
++            .eq("customer_email", String(account.email).trim().toLowerCase()),
+@@ -1160 +1133 @@
+-            .eq("user_id", identity.userId),
++            .eq("user_id", account.id),
+@@ -1971,8 +1944,5 @@
+-    // A verified Auth user or a separately verified, transient guest OTP
+-    // session must prove ownership of exactly this checkout contact email.
+-    // This is never inferred from customer-submitted fields alone.
+-    const welcomeIdentity = welcomeRequested
+-      ? await welcomeVerifiedIdentity(req, supabaseUrl, anonKey, customer.email, user)
+-      : null;
+-    if (welcomeRequested && !welcomeIdentity) {
+-      return respond(req, { error: true, message: "Verify your checkout email before using WELCOME10." }, 403);
++    // A verified Supabase account is necessary to prove email ownership. Guest
++    // shoppers may continue to checkout without a coupon; WELCOME10 cannot
++    // be used until the guest completes passwordless email verification.
++    if (welcomeRequested && !verifiedWelcomeAccount(user, customer.email)) {
++      return respond(req, { error: true, message: "Please sign in with your verified email before using WELCOME10." }, 403);
+@@ -2159 +2129 @@
+-              p_verified_email: welcomeIdentity.email,
++              p_verified_email: String(user.email).trim().toLowerCase(),
+@@ -2403,0 +2374 @@
++
