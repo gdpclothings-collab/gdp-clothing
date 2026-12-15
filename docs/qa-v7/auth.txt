@@ -1,0 +1,7 @@
+PASS two customers own and foreign order, line and design visibility
+PASS mobile Quick Design through Deno, PostgREST and PostgreSQL
+PASS 1440 PAY · $37.10
+PASS 360 PAY · $37.10
+PASS MFA enrollment grace cannot unlock leads or JPEG previews
+PASS TOTP reviewer AAL1 denied, AAL2 reads, customer AAL2 denied
+PASS real rate limiter and Retry-After

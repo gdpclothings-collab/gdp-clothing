@@ -15,7 +15,7 @@ async function setup() {
  create or replace function auth.jwt() returns jsonb language sql stable as $$select current_setting('request.jwt.claims',true)::jsonb$$;
  create table public.profiles(id uuid primary key references auth.users,role text);
  create function public.is_admin() returns boolean language sql stable security definer set search_path='' as $$select exists(select from public.profiles where id=(auth.jwt()->>'sub')::uuid and role='admin')$$;
-create table public.sales_leads(id uuid primary key,customer_name text,customer_email text,customer_phone text,business_name text,order_type text,garment_type text,quantity int,artwork_ready boolean,deadline date,budget_range text,preferred_contact text,notes text,source text,utm_source text,utm_medium text,utm_campaign text,referrer text,lead_score smallint,priority text,status text);
+create table public.sales_leads(${require("../qa-v7/lead-columns.json").join(",")},primary key(id),check(priority in ('hot','warm','cold')),check(status in ('new','contacted','qualified','quoted','won','lost','nurture')));
 alter table sales_leads enable row level security;
 grant select on sales_leads to authenticated;
  create policy sales_leads_admin_select on public.sales_leads for select to authenticated using (public.is_admin());
@@ -58,6 +58,28 @@ grant select on sales_leads to authenticated;
       await c.query(ddl.slice(start, ddl.indexOf(";", start) + 1));
     }
   }
+  await c.query(`create table admin_mfa_enrollment_state(user_id uuid primary key,enrolled_at timestamptz,grace_expires_at timestamptz);
+    grant usage on schema private to authenticated;
+    create or replace function auth.uid() returns uuid language sql stable as $$select (auth.jwt()->>'sub')::uuid$$;`);
+  const step = fs.readFileSync(
+    "supabase/migrations/202610022355_admin_step_up_aal2.sql",
+    "utf8",
+  );
+  await c.query(
+    step.slice(
+      step.indexOf("create or replace function private."),
+      step.indexOf("comment on function"),
+    ),
+  );
+  for (const table of [
+    "sales_leads",
+    "orders",
+    "order_items",
+    "custom_designs",
+  ])
+    await c.query(
+      `create policy admin_step_up_gate_select on ${table} as restrictive for select to authenticated using (not is_admin() or is_admin_step_up_authorized())`,
+    );
   for (const file of [
     "20260912214000_checkout_rate_limit_recovery",
     "20261214000100_quote_receipts",

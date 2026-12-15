@@ -1,0 +1,37 @@
+PASS browser-role denial, missing/mismatched/inactive link denial, legacy redemption and replay
+PASS both branch migrations coexist, quote receipt retry and conflict
+PASS test-only temporary credentials, no destinations
+browser bootstrap
+browser checkoutConfig
+browser checkoutConfig
+browser trackCheckout
+browser createOrder
+browser createIntent
+browser trackCheckout
+browser acceptCheckoutPolicies
+payment-session intent true
+checkout.session.expired HTTP 200
+PASS real expired Checkout Session, no release and both checkout policies recorded
+PASS pending checkout reuses intent
+payment_intent.payment_failed HTTP 200
+PASS genuine declined payment remains retryable
+payment_intent.succeeded HTTP 200
+browser getOrder
+PASS same sandbox order ORDER CONFIRMED
+PASS checkout paid and secret cleared
+payment_intent.succeeded HTTP 200
+payment_intent.succeeded HTTP 200
+payment_intent.payment_failed HTTP 200
+PASS one WELCOME10 redemption, no inventory RPC, concurrent redelivery and delayed decline
+charge.refunded HTTP 200
+payment_intent.succeeded HTTP 200
+browser getOrder
+PASS same sandbox order PARTIAL REFUND
+charge.refunded HTTP 200
+browser getOrder
+PASS same sandbox order ORDER REFUNDED
+charge.refunded HTTP 200
+charge.refunded HTTP 200
+payment_intent.succeeded HTTP 200
+payment_intent.payment_failed HTTP 200
+PASS genuine partial and full refunds, replay and stale events, inventory and redemption unchanged

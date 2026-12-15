@@ -148,6 +148,12 @@ async function run() {
   await access(a, 0);
   await access(b, 0);
   await access(admin, 0);
+  await db.query(
+    "insert into admin_mfa_enrollment_state(user_id,grace_expires_at) select id, now()+interval '1 hour' from profiles where role='admin'",
+  );
+  assert.equal(ok(await admin.rpc("is_admin_step_up_authorized")), true);
+  await access(admin, 0);
+  console.log("PASS MFA enrollment grace cannot unlock leads or JPEG previews");
   await elevate(admin);
   await access(admin, 1);
   await elevate(a);

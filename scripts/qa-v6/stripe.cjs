@@ -43,6 +43,8 @@ const env = {
 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const children = [];
+const ui =
+  process.env.GDP_BROWSER_QA === "1" ? require("../qa-v7/browser.cjs") : null;
 function stripe(args) {
   assert(!args.includes("--live"));
   const c = spawn(cli, ["--config", dir + "/config.toml", ...args], { env });
@@ -74,11 +76,20 @@ async function command(args, decline = false) {
     );
   return j;
 }
-// Transport adapter for the isolated Deno runtime. Only test PaymentIntent calls.
+// Restrict the test transport to intents and the session created by this run.
+let legacyId;
 const transport = http.createServer(async (req, res) => {
   try {
     if (
-      !/^\/v1\/payment_intents(\/pi_[a-zA-Z0-9]+)?$/.test(req.url) ||
+      (!/^\/v1\/payment_intents(\/pi_[a-zA-Z0-9]+)?$/.test(req.url) &&
+        !(
+          legacyId &&
+          req.method === "POST" &&
+          [
+            "/v1/checkout/sessions/" + legacyId,
+            "/v1/checkout/sessions/" + legacyId + "/expire",
+          ].includes(req.url)
+        )) ||
       !["GET", "POST"].includes(req.method) ||
       req.headers.authorization !== "Bearer " + keys.secret_key
     )
@@ -118,7 +129,7 @@ const receiver = http.createServer(async (req, res) => {
   res.writeHead(200).end();
 });
 async function eventFor(type, pi, amount) {
-  for (let i = 0; i < 100; i++) {
+  for (let i = 0; i < (ui?.real ? 300 : 100); i++) {
     const entry = events.find(
       ({ event: e }) =>
         e.type === type &&
@@ -166,7 +177,7 @@ async function setup() {
   const listen = stripe([
     "listen",
     "--events",
-    "payment_intent.succeeded,payment_intent.payment_failed,charge.refunded",
+    "payment_intent.succeeded,payment_intent.payment_failed,charge.refunded,checkout.session.expired",
     "--forward-to",
     "http://127.0.0.1:54881/webhook",
   ]);
@@ -190,6 +201,7 @@ async function setup() {
   for (const [name, port] of [
     ["stripe-webhook", 59995],
     ["payment-session", 59996],
+    ...(ui ? [["checkout", 59993]] : []),
   ]) {
     fs.cpSync("supabase/functions/" + name, tmp + "/" + name, {
       recursive: true,
@@ -287,12 +299,63 @@ async function run() {
     [id],
   );
   assert((await session({ action: "bootstrap" }))?.paymentMode === "test");
-  const intent = await session(args);
+  if (ui) {
+    const legacy = await command([
+      "post",
+      "/v1/checkout/sessions",
+      ...[
+        "mode=payment",
+        "success_url=https://example.invalid/qa",
+        "line_items[0][quantity]=1",
+        "line_items[0][price_data][currency]=cad",
+        "line_items[0][price_data][unit_amount]=3339",
+        "line_items[0][price_data][product_data][name]=GDP QA",
+        "metadata[order_id]=" + id,
+        "metadata[order_number]=" + orderNumber,
+        "metadata[payment_mode]=test",
+      ].flatMap((v) => ["-d", v]),
+    ]);
+    assert(
+      legacy.livemode === false &&
+        legacy.status === "open" &&
+        legacy.id.startsWith("cs_test_"),
+    );
+    legacyId = legacy.id;
+    await sql("update orders set stripe_checkout_session_id=$1 where id=$2", [
+      legacyId,
+      id,
+    ]);
+    await sql(
+      "update checkout_sessions set stripe_checkout_session_id=$1 where converted_order_id=$2",
+      [legacyId, id],
+    );
+  }
+  const intent = ui ? await ui.start({ args, db, id }) : await session(args);
   console.log("payment-session intent", !!intent);
   assert(intent?.paymentMode === "test" && intent.amount === 3339);
   const pi = intent.paymentIntentId;
-  assert((await session(args)).paymentIntentId === pi);
-  console.log("PASS pending checkout reuses intent");
+  if (ui) {
+    const expired = await eventFor("checkout.session.expired", legacyId);
+    assert(!expired.event.data.object.metadata.order_id);
+    await deliver(expired);
+    assert.equal((await sql("select count(*)::int as n from releases")).n, 0);
+    assert.equal(
+      (
+        await sql(
+          "select count(distinct policy_key)::int as n from policy_acceptances where order_id=$1",
+          [id],
+        )
+      ).n,
+      2,
+    );
+    console.log(
+      "PASS real expired Checkout Session, no release and both checkout policies recorded",
+    );
+  }
+  if (!ui?.real) {
+    assert((await session(args)).paymentIntentId === pi);
+    console.log("PASS pending checkout reuses intent");
+  }
   const confirm = (method) =>
     command(
       [
@@ -306,22 +369,27 @@ async function run() {
       ],
       method === "pm_card_chargeDeclined",
     );
-  await confirm("pm_card_chargeDeclined");
-  const fail = await eventFor("payment_intent.payment_failed", pi);
-  await deliver(fail);
   const state = async () =>
     sql("select payment_status from orders where id=$1", [id]);
-  assert.equal((await state()).payment_status, "pending");
-  console.log("PASS genuine declined payment remains retryable");
-  const paid = await confirm("pm_card_visa");
+  let fail;
+  if (!ui?.real) {
+    await confirm("pm_card_chargeDeclined");
+    fail = await eventFor("payment_intent.payment_failed", pi);
+    await deliver(fail);
+    assert.equal((await state()).payment_status, "pending");
+    console.log("PASS genuine declined payment remains retryable");
+    await confirm("pm_card_visa");
+  }
+  const success = await eventFor("payment_intent.succeeded", pi);
+  const paid = success.event.data.object;
   assert(
     paid.livemode === false &&
       paid.status === "succeeded" &&
       paid.amount_received === 3339,
   );
-  const success = await eventFor("payment_intent.succeeded", pi);
   await deliver(success);
   assert.equal((await state()).payment_status, "paid");
+  await ui?.paid();
   const complete = await session(args);
   assert.equal(complete.paid, true);
   assert(
@@ -334,7 +402,7 @@ async function run() {
   );
   console.log("PASS checkout paid and secret cleared");
   await Promise.all([deliver(success), deliver(success)]);
-  await deliver(fail);
+  if (fail) await deliver(fail);
   assert.equal((await state()).payment_status, "paid");
   async function verifyCoupon() {
     assert.equal(
@@ -360,7 +428,7 @@ async function run() {
   }
   await verifyCoupon();
   console.log(
-    "PASS one WELCOME10 redemption, no inventory RPC, concurrent redelivery and delayed decline",
+    "PASS one WELCOME10 redemption, no inventory RPC, concurrent redelivery",
   );
   const refund = async (amount, cumulative) => {
     const r = await command([
@@ -380,9 +448,11 @@ async function run() {
   assert.equal((await state()).payment_status, "partially_refunded");
   await deliver(success);
   assert.equal((await state()).payment_status, "partially_refunded");
+  await ui?.status("PARTIAL REFUND");
   const full = await refund(2339, 3339);
   assert.equal((await state()).payment_status, "refunded");
-  for (const stale of [full, partial, success, fail]) {
+  await ui?.status("ORDER REFUNDED");
+  for (const stale of [full, partial, success, fail].filter(Boolean)) {
     await deliver(stale);
     assert.equal((await state()).payment_status, "refunded");
   }
@@ -402,7 +472,8 @@ run()
     );
     process.exitCode = 1;
   })
-  .finally(() => {
+  .finally(async () => {
+    await ui?.close();
     children.forEach((c) => {
       if (c.exitCode === null) c.kill();
     });

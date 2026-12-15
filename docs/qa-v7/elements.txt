@@ -1,0 +1,33 @@
+PASS browser-role denial, missing/mismatched/inactive link denial, legacy redemption and replay
+PASS both branch migrations coexist, quote receipt retry and conflict
+PASS test-only temporary credentials, no destinations
+browser bootstrap
+browser checkoutConfig
+browser checkoutConfig
+browser trackCheckout
+PASS Stripe hosted test card fields filled
+browser createOrder
+browser createIntent
+browser acceptCheckoutPolicies
+payment-session intent true
+checkout.session.expired HTTP 200
+PASS real expired Checkout Session, no release and both checkout policies recorded
+browser getOrder
+payment_intent.succeeded HTTP 200
+browser getOrder
+PASS same sandbox order ORDER CONFIRMED
+PASS checkout paid and secret cleared
+payment_intent.succeeded HTTP 200
+payment_intent.succeeded HTTP 200
+PASS one WELCOME10 redemption, no inventory RPC, concurrent redelivery
+charge.refunded HTTP 200
+payment_intent.succeeded HTTP 200
+browser getOrder
+PASS same sandbox order PARTIAL REFUND
+charge.refunded HTTP 200
+browser getOrder
+PASS same sandbox order ORDER REFUNDED
+charge.refunded HTTP 200
+charge.refunded HTTP 200
+payment_intent.succeeded HTTP 200
+PASS genuine partial and full refunds, replay and stale events, inventory and redemption unchanged
