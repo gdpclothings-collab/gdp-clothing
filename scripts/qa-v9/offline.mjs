@@ -41,7 +41,7 @@ async function read(root, segments) {
   }
   return readFile(file);
 }
-function compare(manifest, inventory) {
+export function compare(manifest, inventory) {
   const seen = new Set(),
     groups = new Map();
   requireTrue(inventory.length > 0 && manifest.objects.length > 0);
@@ -80,7 +80,7 @@ function compare(manifest, inventory) {
     requireTrue(fingerprint === b.fingerprint);
   }
 }
-function crypt(key, label, data, encrypt) {
+export function crypt(key, label, data, encrypt) {
   const nonce = encrypt ? randomBytes(12) : data.subarray(0, 12);
   const cipher = (encrypt ? createCipheriv : createDecipheriv)(
     "aes-256-gcm",
@@ -117,6 +117,22 @@ export async function run(mode, root, inventory, out, pass) {
       : crypt(key, "manifest", await read(root, ["index.bin"]), false),
   );
   compare(manifest, inventory);
+  if (mode === "extract" && process.platform === "win32") {
+    const paths = new Set();
+    for (const o of manifest.objects) {
+      const segments = parts(o);
+      for (const segment of segments) {
+        requireTrue(
+          !/[<>:"|?*]|[. ]$|^(con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³]) *(?:\.|$)/i.test(
+            segment,
+          ),
+        );
+      }
+      const name = segments.join("/").toUpperCase();
+      requireTrue(!paths.has(name));
+      paths.add(name);
+    }
+  }
   if (writing) {
     requireTrue(
       out &&

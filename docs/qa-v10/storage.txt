@@ -1,0 +1,6 @@
+PASS previously signed link remains valid during TTL, plan for expiry
+PASS anonymous, AAL1 admin and other customer denied private downloads and URL issuance, public image allowed
+PASS owner signed download SHA-256, 3508 x 4961 RGBA and 300 DPI
+PASS GoTrue TOTP AAL2 administrator signs and reads all four private buckets and uploads production art, AAL2 non-owner denied
+PASS expired signed URL rejected
+PASS stale inventory stopped before transfer, six local objects sealed, decrypted and recovered byte-identically

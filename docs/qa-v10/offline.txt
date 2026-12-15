@@ -1,0 +1,19 @@
+▶ Offline Storage archive and recovery
+  ✔ seal, verify and extract identical bytes (1253.222386ms)
+  ✔ reject wrong key (306.66521ms)
+  ✔ reject incomplete inventory (310.878266ms)
+  ✔ never overwrite existing destination (305.863528ms)
+  ✔ reject corrupt ciphertext and remove incomplete output (304.925072ms)
+  ✔ reject changed source bytes (308.448484ms)
+  ✔ reject missing source (311.943584ms)
+  ✔ reject symbolic links (341.77902ms)
+  ✔ reject traversal (302.201703ms)
+✔ Offline Storage archive and recovery (3755.916315ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3842.527785

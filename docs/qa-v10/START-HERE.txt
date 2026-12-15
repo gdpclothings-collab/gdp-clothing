@@ -1,0 +1,25 @@
+GDP Clothing V10 | Owner-only Windows backup
+
+1. Use an existing trusted PC with Node.js 22 or 24. Extract the whole ZIP to a new, private folder on an encrypted owner-controlled drive outside Git, OneDrive, Dropbox and other sync folders. Allow 5 GB free for backup, 10 GB for backup and isolated recovery. Do not use a shared PC. No package install is needed.
+
+2. Immediately before running, confirm GDP in Supabase Usage for the current cycle. Require at least 5 GB of included uncached Egress remaining after other use, an unmetered connection, and no additional fees. This is a manual check. The script cannot verify billing. Avoid concurrent uploads. Stop if unsure. No upgrade, plan change, key creation or production write is needed.
+
+3. Open Terminal in the extracted folder containing scripts and docs. Run
+
+node scripts/qa-v10/backup.mjs
+
+Type READY only after the checks above. Inputs are invisible. Enter the GDP server secret or legacy service-role key only at the local prompt. It is a privileged key. Do not use the anon key, database password or Stripe key. Use a different, unique random archive passphrase of at least 20 characters saved separately in a password manager. Enter it twice. Never share these values, object names, artwork, the manifest or signed links. Clear clipboard history if used.
+
+The tool talks only to GDP Supabase Storage, lists metadata and reads the original files. It checks inventory before and after, encrypts each file and the manifest with AES-256-GCM using a scrypt-derived key, then reads back and verifies all SHA-256 hashes. No automatic retry. It writes GDP-Sealed in this folder. Never overwrite a prior backup. If blocked, stop and report only the stage and generic error. A changed inventory needs fresh read-only reconciliation. A partial transfer can still use allowance.
+
+4. Keep the entire GDP-Sealed folder and matching kit together. Check receipt.json for PASS, 1209 objects and 3658273265 bytes. The receipt has no secrets. Disconnect from the network. In the same folder run
+
+node scripts/qa-v10/backup.mjs verify
+
+For an isolated recovery drill on the private encrypted drive run
+
+node scripts/qa-v10/backup.mjs recover
+
+Recovery writes plaintext to a new GDP-Recovered directory. Keep it private and offline. Confirm Verified files 1209, inspect representative artwork at original print resolution and record the outcome. Do not upload files. If Windows rejects a filename, retain the sealed archive for recovery on a compatible filesystem. Neither offline command contacts production. Do not restore to Supabase.
+
+Return only receipt.json and the offline verification and recovery counts. Keep the passphrase separate from the backup. Retain earlier verified generations.
