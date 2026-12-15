@@ -1,0 +1,50 @@
+[
+  {
+    "bucket": "artwork-production",
+    "public": false,
+    "objects": 150,
+    "bytes": "188599027",
+    "largest": 9731366,
+    "fingerprint": "6fa0d455e158434f27343e64a75d333ada42fb6b80542f5e60b81e5ce6954fb8"
+  },
+  {
+    "bucket": "customer-uploads",
+    "public": false,
+    "objects": 889,
+    "bytes": "3164192151",
+    "largest": 32231633,
+    "fingerprint": "85fca305cd9d310a9de269def918be42965848a579b464de37744ebe688dc401"
+  },
+  {
+    "bucket": "design-proofs",
+    "public": false,
+    "objects": 0,
+    "bytes": "0",
+    "largest": null,
+    "fingerprint": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "bucket": "dtf-artwork",
+    "public": false,
+    "objects": 8,
+    "bytes": "74620980",
+    "largest": 36871896,
+    "fingerprint": "8ebcf77bd6bb374f7b72999d25ef71bb466888da7e659c6600b00c41fa1f5051"
+  },
+  {
+    "bucket": "finance-receipts",
+    "public": false,
+    "objects": 0,
+    "bytes": "0",
+    "largest": null,
+    "fingerprint": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "bucket": "product-images",
+    "public": true,
+    "objects": 162,
+    "bytes": "230861107",
+    "largest": 3568539,
+    "fingerprint": "3d64300f055fccc477cd12bb673d709f0feed5a566eb4977ce5ea0b9eaab397c"
+  }
+]

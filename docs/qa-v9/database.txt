@@ -1,0 +1,7 @@
+FAIL baseline admin AAL1 reads five private sample rows under mirrored Storage policies
+PASS local MFA proposal, AAL1 read/insert/delete restricted, AAL2, owners, catalog and service access
+PASS transactional abort and application 20261214000100_quote_receipts
+PASS transactional abort and application 20261214000200_welcome_direct_intent
+PASS failed image transaction, 8 concurrent retries, conflict, quote privacy and RPC grants
+PASS reversible function definition rehearsal retaining redemptions and previews
+PASS existing session, claim, test order triggers, direct linkage, one redemption and owner isolation
